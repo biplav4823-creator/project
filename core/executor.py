@@ -20,6 +20,7 @@ class Executor:
         approved=False,
         allowed_permissions=(),
         effective_risk=None,
+        idempotency_key=None,
     ):
         if self.runtime is not None:
             result = self.runtime.execute(
@@ -28,6 +29,7 @@ class Executor:
                 approved=approved,
                 allowed_permissions=allowed_permissions,
                 effective_risk=effective_risk,
+                idempotency_key=idempotency_key,
             )
             if getattr(result, "status", None) != "succeeded":
                 status = getattr(result, "status", "invalid")

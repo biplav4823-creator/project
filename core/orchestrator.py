@@ -63,6 +63,7 @@ class Orchestrator:
         self.recovery = recovery or Recovery()
         self.state_store = state_store or StateStore()
         self.context = context or Context()
+        self._active_leases: dict[str, tuple[str, int]] = {}
 
     # =========================================================
     # DEPENDENCY VALUES
@@ -410,7 +411,56 @@ class Orchestrator:
     # =========================================================
 
     def _persist_state(self, state):
+        lease = self._active_leases.get(state.job_id)
+        fencing_token = lease[1] if lease else None
+        save_with_events = getattr(self.state_store, "save_with_events", None)
+        if callable(save_with_events):
+            save_with_events(
+                state.job_id,
+                state.to_dict(),
+                events=(),
+                fencing_token=fencing_token,
+            )
+            return
         self.state_store.save(state.job_id, state.to_dict())
+
+    def _commit(self, state, *events):
+        lease = self._active_leases.get(state.job_id)
+        fencing_token = lease[1] if lease else None
+        save_with_events = getattr(self.state_store, "save_with_events", None)
+        if callable(save_with_events):
+            save_with_events(
+                state.job_id,
+                state.to_dict(),
+                events=events,
+                fencing_token=fencing_token,
+            )
+            return
+        for event in events:
+            self._record_event(
+                state,
+                event["event_type"],
+                step_id=event.get("step_id"),
+                payload=event.get("payload"),
+            )
+        self.state_store.save(state.job_id, state.to_dict())
+
+    def _acquire_job_lease(self, job_id: str):
+        acquire = getattr(self.state_store, "acquire_lease", None)
+        if not callable(acquire):
+            return None
+        owner_token = f"orch-{uuid.uuid4().hex}"
+        fencing_token = acquire(job_id, owner_token)
+        self._active_leases[job_id] = (owner_token, fencing_token)
+        return (owner_token, fencing_token)
+
+    def _release_job_lease(self, job_id: str):
+        lease = self._active_leases.pop(job_id, None)
+        if lease is None:
+            return
+        release = getattr(self.state_store, "release_lease", None)
+        if callable(release):
+            release(job_id, lease[0], fencing_token=lease[1])
 
     def _state_from_dict(self, data):
         return JobState.from_dict(data)
@@ -463,6 +513,13 @@ class Orchestrator:
         return step_id
 
     def resume(self, job_id, tools):
+        self._acquire_job_lease(job_id)
+        try:
+            return self._resume_with_lease(job_id, tools)
+        finally:
+            self._release_job_lease(job_id)
+
+    def _resume_with_lease(self, job_id, tools):
         state = self._load_state(job_id)
 
         if state.status in ("completed", "waiting_approval", "cancelled"):
@@ -539,6 +596,13 @@ class Orchestrator:
         )
 
     def approve(self, job_id, tools, step_id=None):
+        self._acquire_job_lease(job_id)
+        try:
+            return self._approve_with_lease(job_id, tools, step_id=step_id)
+        finally:
+            self._release_job_lease(job_id)
+
+    def _approve_with_lease(self, job_id, tools, step_id=None):
         state = self._load_state(job_id)
 
         if state.status != "waiting_approval":
@@ -565,6 +629,13 @@ class Orchestrator:
         )
 
     def reject(self, job_id, reason="rejected by user", step_id=None):
+        self._acquire_job_lease(job_id)
+        try:
+            return self._reject_with_lease(job_id, reason=reason, step_id=step_id)
+        finally:
+            self._release_job_lease(job_id)
+
+    def _reject_with_lease(self, job_id, reason="rejected by user", step_id=None):
         state = self._load_state(job_id)
 
         if state.status != "waiting_approval":
@@ -926,18 +997,6 @@ class Orchestrator:
         execution_attempt = state.recovery_attempts.get(step.id, 0) + 1
         idempotency_key = f"{state.job_id}:step:{step.id}"
         legacy_key_prefix = f"{state.job_id}:step:{step.id}:attempt:"
-        execution = ExecutionRecord(
-            execution_id=str(uuid.uuid4()),
-            job_id=state.job_id,
-            step_id=step.id,
-            attempt=execution_attempt,
-            idempotency_key=idempotency_key,
-            status="RUNNING",
-            started_at=datetime.now(timezone.utc).isoformat(),
-        )
-        state.executions.append(execution)
-        self._persist_state(state)
-        execution_id = execution.execution_id
 
         existing_execution = next(
             (
@@ -954,6 +1013,19 @@ class Orchestrator:
             ),
             None,
         )
+
+        execution = ExecutionRecord(
+            execution_id=str(uuid.uuid4()),
+            job_id=state.job_id,
+            step_id=step.id,
+            attempt=execution_attempt,
+            idempotency_key=idempotency_key,
+            status="RUNNING",
+            started_at=datetime.now(timezone.utc).isoformat(),
+        )
+        state.executions.append(execution)
+        self._persist_state(state)
+        execution_id = execution.execution_id
 
         reused_execution = existing_execution is not None
         result = None
@@ -984,13 +1056,25 @@ class Orchestrator:
                         "attempt": execution_attempt,
                     },
                 )
+                exec_kwargs = {
+                    "approved": approved,
+                    "allowed_permissions": effective_contract.permissions,
+                    "effective_risk": effective_contract.risk,
+                }
+                try:
+                    params = inspect.signature(self.executor.execute).parameters.values()
+                    if any(
+                        p.name == "idempotency_key" or p.kind == inspect.Parameter.VAR_KEYWORD
+                        for p in params
+                    ):
+                        exec_kwargs["idempotency_key"] = idempotency_key
+                except (TypeError, ValueError):
+                    pass
                 result = self.executor.execute(
                     tools,
                     route.tool,
                     route.arguments,
-                    approved=approved,
-                    allowed_permissions=effective_contract.permissions,
-                    effective_risk=effective_contract.risk,
+                    **exec_kwargs,
                 )
                 execution.result = result
         except Exception as exc:
@@ -1046,20 +1130,23 @@ class Orchestrator:
             if capability_contract is not None:
                 capability_contract.validate_output(result)
         except Exception as exc:
-            self._record_event(
+            info = classify(exc)
+            self._commit(
                 state,
-                "output_validation_failed",
-                step_id=step.id,
-                payload={
-                    "capability": route.tool,
-                    "execution_id": execution_id,
-                    "reused": reused_execution,
-                    "reason": str(exc),
+                {
+                    "event_type": "output_validation_failed",
+                    "step_id": step.id,
+                    "payload": {
+                        "capability": route.tool,
+                        "execution_id": execution_id,
+                        "reused": reused_execution,
+                        "error_type": info.error_type,
+                        "reason": info.message,
+                    },
                 },
             )
-            self._persist_state(state)
             raise RuntimeError(
-                f"Output validation failed: {exc}"
+                f"Output validation failed: {info.message}"
             ) from exc
 
         # Normalize verifier exceptions to non-retryable RuntimeError failures.
@@ -1068,20 +1155,23 @@ class Orchestrator:
             if not isinstance(verified, dict):
                 raise TypeError("Verifier returned an invalid result contract.")
         except Exception as exc:
-            self._record_event(
+            info = classify(exc)
+            self._commit(
                 state,
-                "verification_failed",
-                step_id=step.id,
-                payload={
-                    "capability": route.tool,
-                    "execution_id": execution_id,
-                    "status": "error",
-                    "reason": str(exc),
+                {
+                    "event_type": "verification_failed",
+                    "step_id": step.id,
+                    "payload": {
+                        "capability": route.tool,
+                        "execution_id": execution_id,
+                        "status": "error",
+                        "error_type": info.error_type,
+                        "reason": info.message,
+                    },
                 },
             )
-            self._persist_state(state)
             raise RuntimeError(
-                f"Verification failed due to verifier error: {exc}"
+                f"Verification failed due to verifier error: {info.message}"
             ) from exc
 
         verification_status = verified.get("status")
@@ -1098,21 +1188,24 @@ class Orchestrator:
         )
 
         if not verification_passed:
+            from core.trace import redact
+
             reason = str(
-                verified.get("reason") or "Verification did not pass."
+                redact(verified.get("reason") or "Verification did not pass.")
             )
-            self._record_event(
+            self._commit(
                 state,
-                "verification_failed",
-                step_id=step.id,
-                payload={
-                    "capability": route.tool,
-                    "execution_id": execution_id,
-                    "status": str(verification_status),
-                    "reason": reason,
+                {
+                    "event_type": "verification_failed",
+                    "step_id": step.id,
+                    "payload": {
+                        "capability": route.tool,
+                        "execution_id": execution_id,
+                        "status": str(verification_status),
+                        "reason": reason,
+                    },
                 },
             )
-            self._persist_state(state)
             raise RuntimeError(
                 f"Verification did not pass ({verification_status}): {reason}"
             )
@@ -1188,17 +1281,21 @@ class Orchestrator:
             plan=steps,
         )
 
-        state.start()
-        self._record_event(
-            state,
-            "job_created",
-            payload={
-                "goal": state.goal,
-                "step_count": len(state.plan),
-            },
-        )
-        self._persist_state(state)
-
-        return self._execute_state(state, plan, tools)
+        self._acquire_job_lease(state.job_id)
+        try:
+            state.start()
+            self._commit(
+                state,
+                {
+                    "event_type": "job_created",
+                    "payload": {
+                        "goal": state.goal,
+                        "step_count": len(state.plan),
+                    },
+                },
+            )
+            return self._execute_state(state, plan, tools)
+        finally:
+            self._release_job_lease(state.job_id)
 
 

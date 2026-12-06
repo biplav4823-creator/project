@@ -1,6 +1,7 @@
 import json
 import os
 import sqlite3
+import time
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from typing import Any
@@ -16,12 +17,19 @@ class StateStore:
         self._initialize()
 
     def _connect(self):
-        return sqlite3.connect(self.database_path)
+        connection = sqlite3.connect(self.database_path, timeout=5.0)
+        connection.execute("PRAGMA foreign_keys = ON")
+        connection.execute("PRAGMA busy_timeout = 5000")
+        if self.database_path != ":memory:":
+            connection.execute("PRAGMA journal_mode = WAL")
+        return connection
 
     @contextmanager
-    def _connection(self):
-        connection = sqlite3.connect(self.database_path)
+    def _connection(self, immediate: bool = False):
+        connection = self._connect()
         try:
+            if immediate:
+                connection.execute("BEGIN IMMEDIATE")
             yield connection
             connection.commit()
         except Exception:
@@ -50,6 +58,111 @@ class StateStore:
                 "CREATE INDEX IF NOT EXISTS idx_execution_events_job_id "
                 "ON execution_events(job_id, event_id)"
             )
+            connection.execute(
+                "CREATE TABLE IF NOT EXISTS job_leases ("
+                "job_id TEXT PRIMARY KEY, "
+                "owner_token TEXT NOT NULL, "
+                "fencing_token INTEGER NOT NULL, "
+                "acquired_at REAL NOT NULL, "
+                "expires_at REAL NOT NULL)"
+            )
+
+    def acquire_lease(
+        self,
+        job_id: str,
+        owner_token: str,
+        ttl_seconds: float = 60.0,
+    ) -> int:
+        now = time.time()
+        expires_at = now + float(ttl_seconds)
+        with self._connection(immediate=True) as connection:
+            row = connection.execute(
+                "SELECT owner_token, fencing_token, expires_at "
+                "FROM job_leases WHERE job_id = ?",
+                (job_id,),
+            ).fetchone()
+            if row is not None:
+                existing_owner, current_token, existing_exp = row
+                if existing_owner and existing_owner != owner_token and existing_exp > now:
+                    raise RuntimeError(
+                        f"Job '{job_id}' is already leased by another active worker."
+                    )
+                new_token = int(current_token) + 1
+                connection.execute(
+                    "UPDATE job_leases SET owner_token = ?, fencing_token = ?, "
+                    "acquired_at = ?, expires_at = ? WHERE job_id = ?",
+                    (owner_token, new_token, now, expires_at, job_id),
+                )
+                return new_token
+            connection.execute(
+                "INSERT INTO job_leases "
+                "(job_id, owner_token, fencing_token, acquired_at, expires_at) "
+                "VALUES (?, ?, 1, ?, ?)",
+                (job_id, owner_token, now, expires_at),
+            )
+            return 1
+
+    def release_lease(
+        self,
+        job_id: str,
+        owner_token: str,
+        fencing_token: int | None = None,
+    ) -> bool:
+        with self._connection(immediate=True) as connection:
+            if fencing_token is not None:
+                cur = connection.execute(
+                    "UPDATE job_leases SET owner_token = '', expires_at = 0.0 "
+                    "WHERE job_id = ? AND owner_token = ? AND fencing_token = ?",
+                    (job_id, owner_token, int(fencing_token)),
+                )
+            else:
+                cur = connection.execute(
+                    "UPDATE job_leases SET owner_token = '', expires_at = 0.0 "
+                    "WHERE job_id = ? AND owner_token = ?",
+                    (job_id, owner_token),
+                )
+            return cur.rowcount > 0
+
+    def save_with_events(
+        self,
+        job_id: str,
+        state: dict[str, Any],
+        events: list[dict[str, Any]] | tuple[dict[str, Any], ...] = (),
+        fencing_token: int | None = None,
+    ) -> list[int]:
+        state_json = json.dumps(state, default=str)
+        event_ids: list[int] = []
+        with self._connection(immediate=True) as connection:
+            if fencing_token is not None:
+                row = connection.execute(
+                    "SELECT fencing_token FROM job_leases WHERE job_id = ?",
+                    (job_id,),
+                ).fetchone()
+                if row is None or int(row[0]) != int(fencing_token):
+                    raise RuntimeError(
+                        f"Stale or missing fencing token for job '{job_id}'."
+                    )
+            connection.execute(
+                "INSERT INTO job_states (job_id, state_json) VALUES (?, ?) "
+                "ON CONFLICT(job_id) DO UPDATE SET "
+                "state_json = excluded.state_json",
+                (job_id, state_json),
+            )
+            for event in events:
+                event_type = event["event_type"]
+                if not isinstance(event_type, str) or not event_type:
+                    raise ValueError("event_type must be a non-empty string")
+                step_id = event.get("step_id")
+                payload_json = json.dumps(event.get("payload") or {}, default=str)
+                timestamp = datetime.now(timezone.utc).isoformat()
+                cursor = connection.execute(
+                    "INSERT INTO execution_events "
+                    "(job_id, event_type, step_id, timestamp, payload_json) "
+                    "VALUES (?, ?, ?, ?, ?)",
+                    (job_id, event_type, step_id, timestamp, payload_json),
+                )
+                event_ids.append(int(cursor.lastrowid))
+        return event_ids
 
     def save(self, job_id: str, state: dict[str, Any]):
         state_json = json.dumps(state, default=str)
