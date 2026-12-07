@@ -1,9 +1,9 @@
-import re
 import os
 import requests
 import time
 import contextvars
 from typing import Callable, Optional
+from core.redact import redact
 from .config import (
     OLLAMA_URL, OLLAMA_MODEL,
     OMNIROUTE_BASE_URL, OMNIROUTE_MODEL, LLM_PROVIDER
@@ -222,15 +222,10 @@ def _ask_ollama(messages, ollama_url=None, ollama_model=None):
 
 
 _LAST_PROVIDER = {"provider": None, "model": None}
-_SECRET_PATTERN = re.compile(
-    r"(sk-[A-Za-z0-9_-]{8,}|bearer\s+[A-Za-z0-9._~+/=-]{8,}"
-    r"|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})",
-    re.IGNORECASE,
-)
 
 
 def _scrub(text):
-    return _SECRET_PATTERN.sub("[REDACTED]", str(text))
+    return redact(text)
 
 
 def _attributed(provider, model, answer):

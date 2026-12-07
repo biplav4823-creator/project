@@ -16,12 +16,10 @@ import sys
 import tempfile
 from pathlib import Path
 from typing import Any, Callable, Dict, List
+from core.redact import redact
 
 ROOT = Path(__file__).resolve().parent.parent
 SECRET = "sk-AUDITPROBE1234567890"
-_SECRET_RE = re.compile(
-    r"(sk-[A-Za-z0-9_-]{20,}|bearer\s+[A-Za-z0-9._~+/=-]{8,}"
-    r"|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})", re.IGNORECASE)
 # Narrow, explicit allowlist of synthetic probe strings used by audits/tests to
 # exercise secret detection. These are not real credentials and are intentionally
 # excluded from leak detection. This is a narrow allowlist of exact probe
@@ -39,7 +37,7 @@ RESULTS: List[Dict[str, str]] = []
 
 def rec(area: str, check: str, status: str, detail: str = "") -> None:
     RESULTS.append({"area": area, "check": check, "status": status,
-                    "detail": _SECRET_RE.sub("[REDACTED]", detail)[:300]})
+                    "detail": redact(detail)[:300]})
 
 
 def guarded(area: str, check: str, fn: Callable[[], None]) -> None:
@@ -115,7 +113,7 @@ def audit_provider_live() -> None:
     except Exception as exc:
         rec(area, "provider diagnostics", "FAIL", type(exc).__name__)
         return
-    out = _SECRET_RE.sub("[REDACTED]", (proc.stdout or "") + (proc.stderr or ""))
+    out = redact((proc.stdout or "") + (proc.stderr or ""))
     lines = [ln.strip() for ln in out.splitlines() if ln.strip()][:25]
     rec(area, "provider diagnostics exit code", "PASS" if proc.returncode == 0 else "GAP",
         f"rc={proc.returncode}")

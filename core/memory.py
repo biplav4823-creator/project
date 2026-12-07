@@ -10,14 +10,10 @@ import re
 import sqlite3
 from datetime import datetime, timezone
 from typing import Any, Dict, Iterable, List, Optional
+from core.redact import redact
 
 NAMESPACE_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,63}$")
 MAX_TEXT = 20000
-_SECRET = re.compile(
-    r"(sk-[A-Za-z0-9_-]{8,}|bearer\s+[A-Za-z0-9._~+/=-]{8,}"
-    r"|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})",
-    re.IGNORECASE,
-)
 _WORD = re.compile(r"\w+", re.UNICODE)
 
 
@@ -81,7 +77,7 @@ class MemoryStore:
             raise ValueError("text too long")
         if not isinstance(source, str) or not source.strip():
             raise ValueError("source (provenance) required")
-        clean = _SECRET.sub("[REDACTED]", text)
+        clean = redact(text)
         cur = self._db.execute(
             "INSERT INTO mem(namespace,text,source,tags,job_id,created_at)"
             " VALUES (?,?,?,?,?,?)",
