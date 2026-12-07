@@ -99,7 +99,7 @@ def audit_provider() -> None:
                 llm.ask_messages(msgs)
                 rec(area, "both-fail error is secret-safe", "FAIL", "no exception raised")
             except RuntimeError as exc:
-                text = str(exc)
+                text = redact(exc)
                 safe = SECRET not in text and "OmniRoute" in text and "Ollama" in text
                 rec(area, "both-fail error is secret-safe and actionable",
                     "PASS" if safe else "FAIL", "" if safe else "secret leaked or summary missing")

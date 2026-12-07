@@ -7,6 +7,7 @@ from typing import Any
 from capabilities.capability import Capability
 from capabilities.registry import CapabilityRegistry
 from core.errors import classify
+from core.redact import redact_error_payload
 
 
 def system_info(arguments: dict) -> Any:
@@ -57,7 +58,8 @@ def run_cmd(arguments: dict) -> Any:
     except subprocess.TimeoutExpired as e:
         return {"error": "timeout", "stdout": e.stdout, "stderr": e.stderr, "success": False}
     except Exception as e:
-        return {"error": str(e), "success": False}
+        err_payload = redact_error_payload(e)
+        return {"error": err_payload["message_redacted"], "error_info": err_payload, "success": False}
 
 
 def which(arguments: dict) -> Any:

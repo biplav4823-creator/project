@@ -2,8 +2,8 @@ import os
 import requests
 import time
 import contextvars
-from typing import Callable, Optional
-from core.redact import redact
+from typing import Any, Callable, Optional
+from core.redact import redact, redact_error_payload
 from .config import (
     OLLAMA_URL, OLLAMA_MODEL,
     OMNIROUTE_BASE_URL, OMNIROUTE_MODEL, LLM_PROVIDER
@@ -32,10 +32,29 @@ def reset_job_id(token: contextvars.Token) -> None:
     _current_job_id.reset(token)
 
 
-def _emit_model_event(provider: str, model: str, prompt_chars: int, response_chars: int, latency_ms: int, success: bool, error: str = None) -> None:
+def _emit_model_event(provider: str, model: str, prompt_chars: int, response_chars: int, latency_ms: int, success: bool, error: Any = None) -> None:
     """Emit a model-call event if callback is registered."""
     if _model_event_callback:
         try:
+            err_payload = None
+            if error is not None:
+                if isinstance(error, BaseException):
+                    retryable = isinstance(error, (requests.Timeout, requests.ConnectionError))
+                    err_payload = redact_error_payload(
+                        error,
+                        provider=provider,
+                        retryable=retryable,
+                        correlation_id=_current_job_id.get(),
+                    )
+                elif isinstance(error, dict):
+                    err_payload = error
+                else:
+                    err_payload = redact_error_payload(
+                        RuntimeError(redact(error)),
+                        provider=provider,
+                        retryable=False,
+                        correlation_id=_current_job_id.get(),
+                    )
             _model_event_callback({
                 "event_type": "model_call",
                 "job_id": _current_job_id.get(),
@@ -46,7 +65,7 @@ def _emit_model_event(provider: str, model: str, prompt_chars: int, response_cha
                     "response_chars": response_chars,
                     "latency_ms": latency_ms,
                     "success": success,
-                    "error": error,
+                    "error": err_payload,
                 }
             })
         except Exception:
@@ -186,7 +205,7 @@ def _ask_omniroute(messages, model):
         return answer
     except Exception as e:
         latency_ms = int((time.monotonic() - start) * 1000)
-        _emit_model_event("omniroute", model, prompt_chars, 0, latency_ms, False, str(e))
+        _emit_model_event("omniroute", model, prompt_chars, 0, latency_ms, False, e)
         raise
 
 
@@ -217,7 +236,7 @@ def _ask_ollama(messages, ollama_url=None, ollama_model=None):
         return answer
     except Exception as e:
         latency_ms = int((time.monotonic() - start) * 1000)
-        _emit_model_event("ollama", model, prompt_chars, 0, latency_ms, False, str(e))
+        _emit_model_event("ollama", model, prompt_chars, 0, latency_ms, False, e)
         raise
 
 

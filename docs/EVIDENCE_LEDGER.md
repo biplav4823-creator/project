@@ -137,3 +137,20 @@
   ```
 - **Status**: VERIFIED
 
+---
+
+## Milestone M-B: Error Safety Across All Sinks
+
+### LEDGER-013 — M-B Fail-first proof (R4)
+- **Command**: `python -B -m pytest tests\test_m_b_error_safety.py -q -p no:randomly` (on `c8bdcdd`)
+- **Timestamp**: `2026-12-07T17:45:00Z`
+- **Output excerpt**: `4 failed in 1.68s` (`test_model_call_error_schema_and_redaction`, `test_debug_mode_still_redacts_in_recovery`, `test_sink_sweep_10_plus_origins`, `test_lint_guard_no_raw_exception_stringification`)
+- **Status**: VERIFIED
+
+### LEDGER-014 — M-B Implementation, Mutation Proof (R5), & 10x Determinism (R7)
+- **Command**: `python -B tests\mutations\mutate_m_b.py` + 10x `pytest tests\test_m_b_error_safety.py` + `pytest tests/ -q -p no:randomly`
+- **Timestamp**: `2026-12-07T17:51:18Z`
+- **Output excerpt**: `Mutation score: 2/2`; 10/10 runs `4 passed in 1.41s-1.56s`; full suite `22 passed in 9.64s`
+- **Status**: VERIFIED
+
+

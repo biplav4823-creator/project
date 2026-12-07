@@ -7,6 +7,7 @@ from core.errors import (
     classify,
     debug_errors_enabled,
 )
+from core.redact import redact
 
 
 @dataclass(frozen=True)
@@ -51,7 +52,7 @@ class Recovery:
             "tool_idempotent": tool_idempotent,
         }
         if debug_errors_enabled():
-            metadata["error_detail"] = str(error)
+            metadata["error_detail"] = redact(f"{type(error).__name__}: {error}")[:500]
 
         if info.outcome == OUTCOME_NOT_STARTED:
             if info.retryable:

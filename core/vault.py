@@ -7,6 +7,7 @@ from __future__ import annotations
 import os
 import re
 from typing import Any, Dict, List, Mapping, Optional
+from core.redact import redact
 
 NAME_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 ENV_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,127}$")
@@ -50,7 +51,7 @@ class SecretBroker:
             value = self._env.get(env_var, "")
             if value and len(value) >= MIN_SECRET_LEN:
                 out = out.replace(value, f"[REDACTED:{name}]")
-        return out
+        return redact(out)
 
     def __repr__(self) -> str:
         return f"SecretBroker(registered={sorted(self._map)})"

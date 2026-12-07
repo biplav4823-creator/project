@@ -8,6 +8,7 @@ import re
 import tempfile
 from datetime import datetime, timezone
 from typing import Any, Dict, Iterable, List, Optional
+from core.redact import redact_value
 
 ID_RE = re.compile(r"^[0-9a-f]{64}$")
 KIND_RE = re.compile(r"^[a-z][a-z0-9_.-]{0,31}$")
@@ -71,7 +72,7 @@ class ArtifactStore:
         if not os.path.exists(self._blob(aid)):
             self._atomic_write(self._blob(aid), bytes(data))
         entry = {
-            "producer": producer or {},
+            "producer": redact_value(producer or {}),
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
         meta_path = self._meta(aid)
