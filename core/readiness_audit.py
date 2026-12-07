@@ -31,6 +31,7 @@ _ALLOWLISTED_PROBES = {
     "sk-CANARYSECRET9876543210",
     "sk-ABCDEFGHIJKLMNOP1234",
     "sk-LEAKLEAKLEAK1234567890",
+    "sk-SUBPROCESSSECRET123456",
 }
 
 RESULTS: List[Dict[str, str]] = []
@@ -125,6 +126,10 @@ def audit_provider_live() -> None:
 # ------------------------------------------------------------ CP-45 observability
 def audit_observability() -> None:
     area = "observability"
+    os.environ.setdefault("JARVIS_LLM_PLANNER", "1")
+    import core.llm as _llm_probe
+    _llm_probe.OLLAMA_URL = "http://127.0.0.1:1"
+    _llm_probe.OMNIROUTE_BASE_URL = "http://127.0.0.1:1"
     with tempfile.TemporaryDirectory() as tmp:
         agent = make_agent(tmp)
 
@@ -132,7 +137,7 @@ def audit_observability() -> None:
             return "5"
 
         agent.register_tool("calculate", "Evaluate arithmetic", calculate, risk="low")
-        state = agent.run("calculate 2 + 3")
+        state = agent.run("calculate 2 + 3 and then do something else")
         events = agent.get_execution_history(state.job_id)
         trace = agent.get_trace(state.job_id)
         rec(area, "job-level trace available",

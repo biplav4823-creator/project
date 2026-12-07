@@ -14,6 +14,15 @@ from core.state_store import StateStore
 from core.context import Context
 from core.tool_runtime import ToolRuntime
 from core.errors import CapabilityNotDeclaredError, classify
+from core.vault import SecretBroker
+from core.owner import OwnerPolicy
+from core.memory import MemoryStore
+from core.scheduler import Scheduler
+from core.artifacts import ArtifactStore
+from core.delegation import Budget
+from core.skill_manifest import SkillRegistry, McpAllowlist
+from core.dag import validate as validate_dag, run_dag
+from .llm import set_job_id, reset_job_id
 
 
 class Orchestrator:
@@ -32,6 +41,14 @@ class Orchestrator:
         state_store=None,
         context=None,
         tool_runtime=None,
+        secret_broker: SecretBroker | None = None,
+        owner_policy: OwnerPolicy | None = None,
+        memory: MemoryStore | None = None,
+        scheduler: Scheduler | None = None,
+        artifact_store: ArtifactStore | None = None,
+        delegation_budget: Budget | None = None,
+        skill_registry: SkillRegistry | None = None,
+        mcp_allowlist: McpAllowlist | None = None,
     ):
         self.planner = planner
         self.router = router
@@ -40,9 +57,27 @@ class Orchestrator:
         self.explainer = explainer
         self.capabilities = capabilities
 
+        # Wired subsystems (assign before ToolRuntime creation)
+        self.secret_broker = secret_broker
+        self.owner_policy = owner_policy
+        self.memory = memory
+        self.scheduler = scheduler
+        self.artifact_store = artifact_store
+        self.delegation_budget = delegation_budget
+        self.skill_registry = skill_registry
+        self.mcp_allowlist = mcp_allowlist
+
         self.tool_runtime = tool_runtime
         if self.tool_runtime is None and capabilities is not None:
-            self.tool_runtime = ToolRuntime(capabilities)
+            self.tool_runtime = ToolRuntime(
+                capabilities,
+                delegation_budget=self.delegation_budget,
+                artifact_store=self.artifact_store,
+                secret_broker=self.secret_broker,
+            )
+
+        # Allow tool_runtime to access orchestrator subsystems
+        self.tool_runtime.orchestrator = self
 
         if self.tool_runtime is not None and hasattr(self.executor, "runtime"):
             self.executor.runtime = self.tool_runtime
@@ -64,6 +99,16 @@ class Orchestrator:
         self.state_store = state_store or StateStore()
         self.context = context or Context()
         self._active_leases: dict[str, tuple[str, int]] = {}
+
+        # Wired subsystems
+        self.secret_broker = secret_broker
+        self.owner_policy = owner_policy
+        self.memory = memory
+        self.scheduler = scheduler
+        self.artifact_store = artifact_store
+        self.delegation_budget = delegation_budget
+        self.skill_registry = skill_registry
+        self.mcp_allowlist = mcp_allowlist
 
     # =========================================================
     # DEPENDENCY VALUES
@@ -1248,9 +1293,14 @@ class Orchestrator:
         return "completed"
 
     def run(self, user_input, tools):
-        plan = self.planner.plan(
-            user_input
-        )
+        job_id = f"job-{uuid.uuid4().hex[:12]}"
+        token = set_job_id(job_id)
+        try:
+            plan = self.planner.plan(
+                user_input
+            )
+        finally:
+            reset_job_id(token)
 
         steps = [
             StepState(
@@ -1275,7 +1325,7 @@ class Orchestrator:
         ]
 
         state = JobState(
-            job_id=f"job-{uuid.uuid4().hex[:12]}",
+            job_id=job_id,
             user_input=user_input,
             goal=plan["goal"],
             plan=steps,

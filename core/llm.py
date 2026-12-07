@@ -1,10 +1,57 @@
 import re
 import os
 import requests
+import time
+import contextvars
+from typing import Callable, Optional
 from .config import (
     OLLAMA_URL, OLLAMA_MODEL,
     OMNIROUTE_BASE_URL, OMNIROUTE_MODEL, LLM_PROVIDER
 )
+
+# Optional callback for model-call event emission
+_model_event_callback: Optional[Callable[[dict], None]] = None
+
+# Context variable for current job_id
+_current_job_id: contextvars.ContextVar[str] = contextvars.ContextVar("job_id", default="unknown")
+
+
+def set_model_event_callback(callback: Optional[Callable[[dict], None]]) -> None:
+    """Set a callback to receive model-call events for observability."""
+    global _model_event_callback
+    _model_event_callback = callback
+
+
+def set_job_id(job_id: str) -> contextvars.Token:
+    """Set the current job ID for model-call events."""
+    return _current_job_id.set(job_id)
+
+
+def reset_job_id(token: contextvars.Token) -> None:
+    """Reset the current job ID."""
+    _current_job_id.reset(token)
+
+
+def _emit_model_event(provider: str, model: str, prompt_chars: int, response_chars: int, latency_ms: int, success: bool, error: str = None) -> None:
+    """Emit a model-call event if callback is registered."""
+    if _model_event_callback:
+        try:
+            _model_event_callback({
+                "event_type": "model_call",
+                "job_id": _current_job_id.get(),
+                "payload": {
+                    "provider": provider,
+                    "model": model,
+                    "prompt_chars": prompt_chars,
+                    "response_chars": response_chars,
+                    "latency_ms": latency_ms,
+                    "success": success,
+                    "error": error,
+                }
+            })
+        except Exception:
+            pass  # Never let event emission break the main flow
+
 
 _active_model = OMNIROUTE_MODEL
 
@@ -94,61 +141,84 @@ def set_active_model(model_id):
 
 
 def _ask_omniroute(messages, model):
-    response = _request_omniroute(
-        "chat completion",
-        lambda: requests.post(
-            f"{OMNIROUTE_BASE_URL}/chat/completions",
-            headers={
-                "Authorization": f"Bearer {_api_key()}",
-                "Content-Type": "application/json",
-            },
-            json={
-                "model": model,
-                "messages": messages,
-                "stream": False,
-                "max_tokens": 2048,
-            },
-            timeout=120,
-        ),
-    )
-    data = response.json()
-    choices = data.get("choices") or []
-    if not choices:
-        raise RuntimeError("OmniRoute returned no completion choices.")
+    start = time.monotonic()
+    prompt_chars = sum(len(m.get("content", "")) for m in messages)
+    try:
+        response = _request_omniroute(
+            "chat completion",
+            lambda: requests.post(
+                f"{OMNIROUTE_BASE_URL}/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {_api_key()}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": model,
+                    "messages": messages,
+                    "stream": False,
+                    "max_tokens": 2048,
+                },
+                timeout=120,
+            ),
+        )
+        data = response.json()
+        choices = data.get("choices") or []
+        if not choices:
+            raise RuntimeError("OmniRoute returned no completion choices.")
 
-    content = (choices[0].get("message") or {}).get("content")
-    if isinstance(content, str) and content.strip():
-        return content.strip()
-    if isinstance(content, list):
-        parts = [
-            part.get("text", "")
-            for part in content
-            if isinstance(part, dict) and part.get("type") == "text"
-        ]
-        answer = "\n".join(part for part in parts if part).strip()
-        if answer:
-            return answer
-    raise RuntimeError("Selected model returned no text response.")
+        content = (choices[0].get("message") or {}).get("content")
+        if isinstance(content, str) and content.strip():
+            answer = content.strip()
+        elif isinstance(content, list):
+            parts = [
+                part.get("text", "")
+                for part in content
+                if isinstance(part, dict) and part.get("type") == "text"
+            ]
+            answer = "\n".join(part for part in parts if part).strip()
+            if not answer:
+                raise RuntimeError("Selected model returned no text response.")
+        else:
+            raise RuntimeError("Selected model returned no text response.")
+
+        latency_ms = int((time.monotonic() - start) * 1000)
+        _emit_model_event("omniroute", model, prompt_chars, len(answer), latency_ms, True)
+        return answer
+    except Exception as e:
+        latency_ms = int((time.monotonic() - start) * 1000)
+        _emit_model_event("omniroute", model, prompt_chars, 0, latency_ms, False, str(e))
+        raise
 
 
 def _ask_ollama(messages, ollama_url=None, ollama_model=None):
+    start = time.monotonic()
+    prompt_chars = sum(len(m.get("content", "")) for m in messages)
+    model = ollama_model or OLLAMA_MODEL
     url = (ollama_url or OLLAMA_URL).rstrip("/")
     if not url.endswith("/api/chat"):
         url += "/api/chat"
-    response = requests.post(
-        url,
-        json={
-            "model": ollama_model or OLLAMA_MODEL,
-            "messages": messages,
-            "stream": False
-        },
-        timeout=120
-    )
-    response.raise_for_status()
-    answer = ((response.json().get("message") or {}).get("content") or "").strip()
-    if not answer:
-        raise RuntimeError("Ollama returned no text response.")
-    return answer
+    try:
+        response = requests.post(
+            url,
+            json={
+                "model": model,
+                "messages": messages,
+                "stream": False
+            },
+            timeout=120
+        )
+        response.raise_for_status()
+        answer = ((response.json().get("message") or {}).get("content") or "").strip()
+        if not answer:
+            raise RuntimeError("Ollama returned no text response.")
+
+        latency_ms = int((time.monotonic() - start) * 1000)
+        _emit_model_event("ollama", model, prompt_chars, len(answer), latency_ms, True)
+        return answer
+    except Exception as e:
+        latency_ms = int((time.monotonic() - start) * 1000)
+        _emit_model_event("ollama", model, prompt_chars, 0, latency_ms, False, str(e))
+        raise
 
 
 _LAST_PROVIDER = {"provider": None, "model": None}
