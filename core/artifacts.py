@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import pathlib
 import re
 import tempfile
 from datetime import datetime, timezone
@@ -21,16 +22,23 @@ class ArtifactError(ValueError):
 
 class ArtifactStore:
     def __init__(self, root: str):
-        self._root = os.path.abspath(root)
+        self._root = os.path.realpath(root)
         os.makedirs(os.path.join(self._root, "blobs"), exist_ok=True)
         os.makedirs(os.path.join(self._root, "meta"), exist_ok=True)
 
     # ------------------------------------------------------------- paths
+    def _assert_contained(self, path: str) -> str:
+        real = pathlib.Path(os.path.normcase(os.path.realpath(path)))
+        root = pathlib.Path(os.path.normcase(self._root))
+        if not real.is_relative_to(root):
+            raise ArtifactError("path escapes artifact store root")
+        return path
+
     def _blob(self, aid: str) -> str:
-        return os.path.join(self._root, "blobs", aid[:2], aid)
+        return self._assert_contained(os.path.join(self._root, "blobs", aid[:2], aid))
 
     def _meta(self, aid: str) -> str:
-        return os.path.join(self._root, "meta", aid + ".json")
+        return self._assert_contained(os.path.join(self._root, "meta", aid + ".json"))
 
     @staticmethod
     def _check_id(aid: Any) -> str:
@@ -39,8 +47,11 @@ class ArtifactStore:
         return aid
 
     def _atomic_write(self, path: str, data: bytes) -> None:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path))
+        self._assert_contained(path)
+        parent = os.path.dirname(path)
+        os.makedirs(parent, exist_ok=True)
+        self._assert_contained(parent)
+        fd, tmp = tempfile.mkstemp(dir=parent)
         try:
             with os.fdopen(fd, "wb") as handle:
                 handle.write(data)

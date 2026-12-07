@@ -153,4 +153,21 @@
 - **Output excerpt**: `Mutation score: 2/2`; 10/10 runs `4 passed in 1.41s-1.56s`; full suite `22 passed in 9.64s`
 - **Status**: VERIFIED
 
+---
+
+## Milestone M-C: Path Traversal Hardening (`tools/files.py`, `core/artifacts.py`)
+
+### LEDGER-015 — M-C Fail-first proof (R4)
+- **Command**: `python -B -m pytest tests\test_m_c_path_traversal.py -q -p no:randomly` (on `56dc0f9`)
+- **Timestamp**: `2026-12-07T17:58:00Z`
+- **Output excerpt**: `6 failed, 23 passed in 3.89s` (incl. `\\\\?\\C:\\Windows\\win.ini` read succeeding and `ArtifactStore` junction escape succeeding)
+- **Status**: VERIFIED
+
+### LEDGER-016 — M-C Implementation, Mutation Proof (R5), & 25x Determinism (R7)
+- **Command**: `python -B tests\mutations\mutate_m_c.py` + 25x `pytest tests\test_m_c_path_traversal.py` + `pytest tests/ -q -p no:randomly`
+- **Timestamp**: `2026-12-07T19:11:06Z`
+- **Output excerpt**: `Mutation score: 2/2` (`bypass_root_containment`, `bypass_toctou_handle_check`); 25/25 runs `29 passed in 0.76s-1.55s`; full suite `51 passed in 9.12s`
+- **Status**: VERIFIED
+
+
 
