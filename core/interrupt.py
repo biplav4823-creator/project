@@ -104,9 +104,21 @@ class InterruptEngine:
         result,
         step_id=None,
     ):
+        interrupts = []
+        if isinstance(result, dict) and result.get("status") == "indeterminate":
+            interrupts.append(
+                self._interrupt(
+                    "indeterminate_outcome",
+                    "post_execution",
+                    capability,
+                    step_id,
+                    None,
+                    f"Capability '{capability.name}' returned an indeterminate verification outcome.",
+                )
+            )
         return InterruptResult(
-            action="continue",
-            interrupts=[],
+            action="interrupt" if interrupts else "continue",
+            interrupts=interrupts,
         )
 
     @staticmethod
