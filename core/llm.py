@@ -3,7 +3,7 @@ import requests
 import time
 import contextvars
 from typing import Any, Callable, Optional
-from core.redact import redact, redact_error_payload
+from core.redact import redact, redact_error_payload, redact_value
 from .config import (
     OLLAMA_URL, OLLAMA_MODEL,
     OMNIROUTE_BASE_URL, OMNIROUTE_MODEL, LLM_PROVIDER
@@ -47,7 +47,7 @@ def _emit_model_event(provider: str, model: str, prompt_chars: int, response_cha
                         correlation_id=_current_job_id.get(),
                     )
                 elif isinstance(error, dict):
-                    err_payload = error
+                    err_payload = redact_value(error)
                 else:
                     err_payload = redact_error_payload(
                         RuntimeError(redact(error)),
@@ -205,7 +205,13 @@ def _ask_omniroute(messages, model):
         return answer
     except Exception as e:
         latency_ms = int((time.monotonic() - start) * 1000)
-        _emit_model_event("omniroute", model, prompt_chars, 0, latency_ms, False, e)
+        err = redact_error_payload(
+            e,
+            provider="omniroute",
+            retryable=isinstance(e, (requests.Timeout, requests.ConnectionError)),
+            correlation_id=_current_job_id.get(),
+        )
+        _emit_model_event("omniroute", model, prompt_chars, 0, latency_ms, False, err)
         raise
 
 
@@ -236,7 +242,13 @@ def _ask_ollama(messages, ollama_url=None, ollama_model=None):
         return answer
     except Exception as e:
         latency_ms = int((time.monotonic() - start) * 1000)
-        _emit_model_event("ollama", model, prompt_chars, 0, latency_ms, False, e)
+        err = redact_error_payload(
+            e,
+            provider="ollama",
+            retryable=isinstance(e, (requests.Timeout, requests.ConnectionError)),
+            correlation_id=_current_job_id.get(),
+        )
+        _emit_model_event("ollama", model, prompt_chars, 0, latency_ms, False, err)
         raise
 
 
