@@ -38,6 +38,10 @@
   f44c4b4 Merge pull request #8 from biplav4823-creator/cp59-readiness-audit
   ```
 - **Status**: VERIFIED
+- **Correction (v18/F2d)**: The `c0dd9c1` commit subject's word "sandbox" is inaccurate.
+  `tools/python_tool.py` enforces a Windows Job Object (kill-on-close, process/job
+  memory limits) only; filesystem, network, and credentials are NOT enforced — the
+  socket block is a best-effort egress hint, not isolation.
 
 ### LEDGER-002 — V17-V1: Existing G2a/G2b tests
 - **Command**: `python -B -m pytest tests/ -q -p no:randomly`

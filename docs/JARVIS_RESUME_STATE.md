@@ -18,6 +18,6 @@
 ## Next Milestone (awaiting owner approval / commit decision)
 - **Commit G2a:** Recommend `COMMIT APPROVED g2a` to commit `core/state_store.py`, `core/orchestrator.py`, `core/executor.py`, `core/tool_runtime.py`, `tests/test_g2a_p0_lifecycle.py`, `docs/JARVIS_RESUME_STATE.md`.
 - **Next technical milestone (G2b / G2 P0 completion):**
-  - `tools/python_tool.py` subprocess/Job-Object sandbox isolation + escape tests (L2).
+  - `tools/python_tool.py` subprocess with Windows Job Object limits (kill-on-close + process/job memory; filesystem, network, and credentials are NOT enforced — the socket block is a best-effort egress hint only, not a sandbox).
   - Semantic `Verifier` contract + `INDETERMINATE` handling (L1).
   - Real `post_execution` interrupt hooks + real runtime timeout wrapper (L7, L13).
