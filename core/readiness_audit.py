@@ -124,10 +124,6 @@ def audit_provider_live() -> None:
 # ------------------------------------------------------------ CP-45 observability
 def audit_observability() -> None:
     area = "observability"
-    os.environ.setdefault("JARVIS_LLM_PLANNER", "1")
-    import core.llm as _llm_probe
-    _llm_probe.OLLAMA_URL = "http://127.0.0.1:1"
-    _llm_probe.OMNIROUTE_BASE_URL = "http://127.0.0.1:1"
     with tempfile.TemporaryDirectory() as tmp:
         agent = make_agent(tmp)
 
@@ -135,7 +131,7 @@ def audit_observability() -> None:
             return "5"
 
         agent.register_tool("calculate", "Evaluate arithmetic", calculate, risk="low")
-        state = agent.run("calculate 2 + 3 and then do something else")
+        state = agent.run("calculate 2 + 3")
         events = agent.get_execution_history(state.job_id)
         trace = agent.get_trace(state.job_id)
         rec(area, "job-level trace available",
@@ -154,6 +150,43 @@ def audit_observability() -> None:
             "PASS" if hasattr(agent.planner, "decisions") else "GAP",
             "planner exposes .decisions" if hasattr(agent.planner, "decisions")
             else "planner is not the CP-51 LLMPlanner")
+
+        # Labelled-mock model-call check: real planner + real _emit_model_event
+        # -> StateStore path, with requests.post mocked at the HTTP layer.
+        # This verifies the observability pipeline without calling real endpoints.
+        from unittest import mock as _mock
+        import requests as _requests
+
+        class _FakeResponse:
+            def raise_for_status(self):
+                pass
+            def json(self):
+                return {"message": {"content": '{"capability": "calculate"}'}}
+
+        def _fake_post(url, json=None, timeout=None, **kwargs):
+            return _FakeResponse()
+
+        _old_planner_env = os.environ.get("JARVIS_LLM_PLANNER")
+        os.environ["JARVIS_LLM_PLANNER"] = "1"
+        try:
+            with _mock.patch.object(_requests, "post", _fake_post):
+                agent_mock = make_agent(tmp)
+                agent_mock.register_tool("calculate", "Evaluate arithmetic", calculate, risk="low")
+                # Prompt with no keyword matches triggers catalog mode (0 candidates),
+                # which forces the planner to call the (mocked) LLM.
+                mock_state = agent_mock.run("perform an unspecified operation")
+                mock_events = agent_mock.get_execution_history(mock_state.job_id)
+                mock_types = {e.get("event_type", "") for e in mock_events}
+                has_model_event = any("model" in t for t in mock_types)
+                rec(area, "model-call events via labelled mock (requests.post stubbed)",
+                    "PASS" if has_model_event else "FAIL",
+                    "mocked planner call emitted model_call event to StateStore" if has_model_event
+                    else "no model_call event emitted via mocked planner path")
+        finally:
+            if _old_planner_env is None:
+                os.environ.pop("JARVIS_LLM_PLANNER", None)
+            else:
+                os.environ["JARVIS_LLM_PLANNER"] = _old_planner_env
 
         def failing(expression: str) -> str:
             raise ValueError(SECRET)
