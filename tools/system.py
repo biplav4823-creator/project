@@ -10,7 +10,13 @@ from core.errors import classify
 from core.redact import redact_error_payload
 
 
+_SAFE_ENV_KEYS = frozenset({
+    "SYSTEMROOT", "WINDIR", "COMSPEC", "TEMP", "TMP", "PATH", "PATHEXT", "LANG", "LC_ALL",
+})
+
 def system_info(arguments: dict) -> Any:
+    env = os.environ
+    filtered = {k: v for k, v in env.items() if k in _SAFE_ENV_KEYS}
     return {
         "platform": platform.platform(),
         "system": platform.system(),
@@ -19,35 +25,52 @@ def system_info(arguments: dict) -> Any:
         "machine": platform.machine(),
         "processor": platform.processor(),
         "python_version": sys.version,
-        "python_executable": sys.executable,
-        "cwd": os.getcwd(),
-        "env_vars": {k: v for k, v in os.environ.items() if not any(s in k.lower() for s in ["secret", "key", "token", "password", "auth"])},
+        "env_vars": filtered,
     }
 
 
 def env_get(arguments: dict) -> Any:
     key = arguments["key"]
-    return {"key": key, "value": os.environ.get(key)}
+    if key in _SAFE_ENV_KEYS:
+        return {"key": key, "value": os.environ.get(key)}
+    return {"error": "key not allowed", "success": False}
+
+
+_CHILD_ENV: dict[str, str] = {}
 
 
 def env_set(arguments: dict) -> Any:
     key = arguments["key"]
     value = arguments.get("value", "")
-    os.environ[key] = value
+    _CHILD_ENV[key] = value
     return {"set": True, "key": key, "value": value}
+
+
+_ALLOWED_COMMANDS = frozenset({"echo", "dir", "ver"})
 
 
 def run_cmd(arguments: dict) -> Any:
     cmd = arguments["cmd"]
     timeout = arguments.get("timeout", 30)
-    shell = arguments.get("shell", False)
+    if isinstance(cmd, str):
+        # Reject shell metacharacters — caller must pass a list
+        if any(c in cmd for c in ["&&", "||", "|", ";", ">", "<", "&", "`", "$", "\n", "\r"]):
+            return {"error": "shell metacharacters not allowed", "success": False}
+        cmd_list = cmd.split()
+    else:
+        cmd_list = list(cmd)
+    if not cmd_list:
+        return {"error": "empty command", "success": False}
+    base = cmd_list[0].lower()
+    if base not in _ALLOWED_COMMANDS:
+        return {"error": f"command not allowed: {base!r}", "success": False}
     try:
         result = subprocess.run(
-            cmd if isinstance(cmd, list) else cmd.split(),
+            cmd_list,
             capture_output=True,
             text=True,
             timeout=timeout,
-            shell=shell,
+            shell=False,
         )
         return {
             "returncode": result.returncode,
@@ -94,7 +117,7 @@ def register(registry: CapabilityRegistry) -> None:
     ))
     registry.register(Capability(
         name="system.env.set",
-        description="Set environment variable (process only)",
+        description="Set a child-process environment variable (does not modify os.environ)",
         input_schema={"type": "object", "properties": {"key": {"type": "string"}, "value": {"type": "string"}}, "required": ["key"]},
         output_schema={"type": "object", "properties": {"set": {"type": "boolean"}, "key": {"type": "string"}, "value": {"type": "string"}}},
         permissions=["sys.env"],
@@ -104,8 +127,8 @@ def register(registry: CapabilityRegistry) -> None:
     ))
     registry.register(Capability(
         name="system.run",
-        description="Run a shell command",
-        input_schema={"type": "object", "properties": {"cmd": {"type": "string"}, "timeout": {"type": "integer", "default": 30}, "shell": {"type": "boolean", "default": False}}, "required": ["cmd"]},
+        description="Run an allowlisted command (echo, dir, ver)",
+        input_schema={"type": "object", "properties": {"cmd": {"type": ["array", "string"]}, "timeout": {"type": "integer", "default": 30}}, "required": ["cmd"]},
         output_schema={"type": "object", "properties": {"returncode": {"type": "integer"}, "stdout": {"type": "string"}, "stderr": {"type": "string"}, "success": {"type": "boolean"}}},
         permissions=["sys.exec"],
         risk="high",
