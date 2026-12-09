@@ -1,14 +1,17 @@
 from .skill import Skill
+from core.skill_manifest import SkillRegistry, validate_manifest, ManifestError
+from core.skill_scanner import scan_tree, verdict
 
 
 class SkillManager:
     """Canonical registry and lifecycle boundary for JARVIS skills."""
 
-    def __init__(self, capability_registry=None):
+    def __init__(self, capability_registry=None, skill_registry=None):
         self._skills: dict[str, Skill] = {}
         self._capability_registry = capability_registry
+        self._skill_registry = skill_registry
 
-    def register(self, skill: Skill):
+    def register(self, skill: Skill, scan_path: str | None = None):
         if not isinstance(skill, Skill):
             raise TypeError("SkillManager accepts Skill instances only.")
 
@@ -30,6 +33,22 @@ class SkillManager:
                     f"Skill '{name}' references unregistered capabilities: "
                     + ", ".join(missing)
                 )
+
+        # Scan skill source if path provided
+        if scan_path is not None:
+            findings = scan_tree(scan_path)
+            v = verdict(findings)
+            if v == "block":
+                raise ValueError(f"Skill '{name}' blocked by scanner: {findings}")
+
+        # Register in skill manifest registry if available
+        if self._skill_registry is not None:
+            manifest = skill.manifest() if hasattr(skill, "manifest") else None
+            if manifest is not None:
+                errors = validate_manifest(manifest)
+                if errors:
+                    raise ValueError(f"Skill manifest validation failed: {errors}")
+                self._skill_registry.register(manifest)
 
         self._skills[name] = skill
 

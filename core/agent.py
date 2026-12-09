@@ -1,5 +1,7 @@
 import re
 import json
+import os
+from typing import Any
 
 from .llm import ask_ollama
 from .router import Router
@@ -8,18 +10,61 @@ from .verifier import Verifier
 from .explainer import Explainer
 from .planner import Planner
 from .orchestrator import Orchestrator
+from .state_store import StateStore
 from tools.registry import ToolRegistry, Tool
 from capabilities.capability import Capability
 from capabilities.registry import CapabilityRegistry
+from core.vault import SecretBroker
+from core.owner import OwnerPolicy, OwnerProfile
+from core.memory import MemoryStore
+from core.scheduler import Scheduler
+from core.artifacts import ArtifactStore
+from core.delegation import Delegator, Budget
+from core.skill_scanner import scan_tree, verdict
+from core.skill_manifest import SkillRegistry, McpAllowlist, validate_manifest
 
 
 class Agent:
 
-    def __init__(self):
+    def __init__(
+        self,
+        *,
+        jarvis_home: str | None = None,
+        owner_profile_path: str | None = None,
+        allowed_permissions: set[str] | None = None,
+    ):
+        # Resolve JARVIS_HOME for persistent data
+        if jarvis_home is None:
+            jarvis_home = os.environ.get("JARVIS_HOME")
+        if jarvis_home is None:
+            jarvis_home = os.path.join(os.path.expanduser("~"), ".jarvis")
+        self.jarvis_home = os.path.abspath(jarvis_home)
+        os.makedirs(self.jarvis_home, exist_ok=True)
+
+        # Core registries
         self.tools = ToolRegistry()
         self.capabilities = CapabilityRegistry()
+
+        # Subsystems
+        self.secret_broker = SecretBroker()
+        self.memory = MemoryStore(os.path.join(self.jarvis_home, "memory.sqlite"))
+        self.scheduler = Scheduler(os.path.join(self.jarvis_home, "scheduler.sqlite"))
+        self.artifact_store = ArtifactStore(os.path.join(self.jarvis_home, "artifacts"))
+        self.delegation_budget = Budget()
+
+        # Owner policy
+        self.owner_policy = None
+        if owner_profile_path:
+            self.owner_policy = OwnerPolicy(OwnerProfile.load(owner_profile_path))
+
+        # Skill system
+        self.skill_registry = SkillRegistry(allowed_permissions)
+        self.mcp_allowlist = McpAllowlist(self._mcp_transport)
+
         from .skill_manager import SkillManager
-        self.skill_manager = SkillManager(self.capabilities)
+        self.skill_manager = SkillManager(self.capabilities, self.skill_registry)
+
+        # Core components
         self.router = Router()
         self.executor = Executor()
         self.verifier = Verifier()
@@ -36,8 +81,29 @@ class Agent:
             executor=self.executor,
             verifier=self.verifier,
             explainer=self.explainer,
-            capabilities=self.capabilities
+            capabilities=self.capabilities,
+            secret_broker=self.secret_broker,
+            owner_policy=self.owner_policy,
+            memory=self.memory,
+            scheduler=self.scheduler,
+            artifact_store=self.artifact_store,
+            delegation_budget=self.delegation_budget,
+            skill_registry=self.skill_registry,
+            mcp_allowlist=self.mcp_allowlist,
         )
+
+        # Wire model-call event emission to state store
+        from .llm import set_model_event_callback
+        set_model_event_callback(lambda event: self.orchestrator.state_store.record_event(
+            job_id=event.get("job_id", "unknown"),
+            event_type=event.get("event_type", "model_call"),
+            step_id=event.get("step_id"),
+            payload=event.get("payload", {}),
+        ))
+
+    def _mcp_transport(self, server: str, tool: str, args: dict) -> Any:
+        """Transport for MCP calls - to be overridden by user."""
+        raise RuntimeError(f"MCP transport not configured for {server}/{tool}")
 
     # =========================================================
     # TOOL REGISTRATION

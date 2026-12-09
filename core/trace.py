@@ -13,36 +13,15 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
+from core.redact import redact_value
 
-SECRET_KEY = re.compile(
-    r"(api[_-]?key|token|secret|password|passwd|authorization|credential|cookie)",
-    re.IGNORECASE,
-)
-SECRET_VALUE = re.compile(
-    r"(sk-[A-Za-z0-9_-]{8,}|bearer\s+[A-Za-z0-9._~+/=-]{8,}"
-    r"|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})",
-    re.IGNORECASE,
-)
 FAILURE_EVENTS = {"execution_failed", "execution_unknown", "execution_not_started"}
 DECISION_HINTS = ("plan", "route", "skill", "tool", "model", "recovery", "approval")
 MAX_STR = 500
 
 
 def redact(value: Any, _depth: int = 0) -> Any:
-    if _depth > 8:
-        return "[TRUNCATED]"
-    if isinstance(value, dict):
-        return {
-            str(k): ("[REDACTED]" if SECRET_KEY.search(str(k)) else redact(v, _depth + 1))
-            for k, v in value.items()
-        }
-    if isinstance(value, (list, tuple)):
-        return [redact(v, _depth + 1) for v in value]
-    if isinstance(value, str):
-        return SECRET_VALUE.sub("[REDACTED]", value)[:MAX_STR]
-    if value is None or isinstance(value, (bool, int, float)):
-        return value
-    return f"<{type(value).__name__}>"
+    return redact_value(value, _depth=_depth, max_str=MAX_STR)
 
 
 def _parse_ts(raw: Any) -> Optional[datetime]:

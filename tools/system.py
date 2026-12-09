@@ -1,0 +1,147 @@
+import platform
+import os
+import sys
+import subprocess
+import json
+from typing import Any
+from capabilities.capability import Capability
+from capabilities.registry import CapabilityRegistry
+from core.errors import classify
+from core.redact import redact_error_payload
+
+
+_SAFE_ENV_KEYS = frozenset({
+    "SYSTEMROOT", "WINDIR", "COMSPEC", "TEMP", "TMP", "PATH", "PATHEXT", "LANG", "LC_ALL",
+})
+
+def system_info(arguments: dict) -> Any:
+    env = os.environ
+    filtered = {k: v for k, v in env.items() if k in _SAFE_ENV_KEYS}
+    return {
+        "platform": platform.platform(),
+        "system": platform.system(),
+        "release": platform.release(),
+        "version": platform.version(),
+        "machine": platform.machine(),
+        "processor": platform.processor(),
+        "python_version": sys.version,
+        "env_vars": filtered,
+    }
+
+
+def env_get(arguments: dict) -> Any:
+    key = arguments["key"]
+    if key in _SAFE_ENV_KEYS:
+        return {"key": key, "value": os.environ.get(key)}
+    return {"error": "key not allowed", "success": False}
+
+
+_CHILD_ENV: dict[str, str] = {}
+
+
+def env_set(arguments: dict) -> Any:
+    key = arguments["key"]
+    value = arguments.get("value", "")
+    _CHILD_ENV[key] = value
+    return {"set": True, "key": key, "value": value}
+
+
+_ALLOWED_COMMANDS = frozenset({"echo", "dir", "ver"})
+
+
+def run_cmd(arguments: dict) -> Any:
+    cmd = arguments["cmd"]
+    timeout = arguments.get("timeout", 30)
+    if isinstance(cmd, str):
+        # Reject shell metacharacters — caller must pass a list
+        if any(c in cmd for c in ["&&", "||", "|", ";", ">", "<", "&", "`", "$", "\n", "\r"]):
+            return {"error": "shell metacharacters not allowed", "success": False}
+        cmd_list = cmd.split()
+    else:
+        cmd_list = list(cmd)
+    if not cmd_list:
+        return {"error": "empty command", "success": False}
+    base = cmd_list[0].lower()
+    if base not in _ALLOWED_COMMANDS:
+        return {"error": f"command not allowed: {base!r}", "success": False}
+    try:
+        result = subprocess.run(
+            cmd_list,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            shell=False,
+        )
+        return {
+            "returncode": result.returncode,
+            "stdout": result.stdout,
+            "stderr": result.stderr,
+            "success": result.returncode == 0,
+        }
+    except subprocess.TimeoutExpired as e:
+        return {"error": "timeout", "stdout": e.stdout, "stderr": e.stderr, "success": False}
+    except Exception as e:
+        err_payload = redact_error_payload(e)
+        return {"error": err_payload["message_redacted"], "error_info": err_payload, "success": False}
+
+
+def which(arguments: dict) -> Any:
+    cmd = arguments["command"]
+    path = shutil.which(cmd)
+    return {"command": cmd, "path": path, "found": path is not None}
+
+
+import shutil
+
+
+def register(registry: CapabilityRegistry) -> None:
+    registry.register(Capability(
+        name="system.info",
+        description="Get system information",
+        input_schema={"type": "object", "properties": {}},
+        output_schema={"type": "object"},
+        permissions=[],
+        risk="low",
+        executor=system_info,
+        idempotent=True,
+    ))
+    registry.register(Capability(
+        name="system.env.get",
+        description="Get environment variable",
+        input_schema={"type": "object", "properties": {"key": {"type": "string"}}, "required": ["key"]},
+        output_schema={"type": "object", "properties": {"key": {"type": "string"}, "value": {"type": ["string", "null"]}}},
+        permissions=[],
+        risk="low",
+        executor=env_get,
+        idempotent=True,
+    ))
+    registry.register(Capability(
+        name="system.env.set",
+        description="Set a child-process environment variable (does not modify os.environ)",
+        input_schema={"type": "object", "properties": {"key": {"type": "string"}, "value": {"type": "string"}}, "required": ["key"]},
+        output_schema={"type": "object", "properties": {"set": {"type": "boolean"}, "key": {"type": "string"}, "value": {"type": "string"}}},
+        permissions=["sys.env"],
+        risk="medium",
+        executor=env_set,
+        idempotent=True,
+    ))
+    registry.register(Capability(
+        name="system.run",
+        description="Run an allowlisted command (echo, dir, ver)",
+        input_schema={"type": "object", "properties": {"cmd": {"type": ["array", "string"]}, "timeout": {"type": "integer", "default": 30}}, "required": ["cmd"]},
+        output_schema={"type": "object", "properties": {"returncode": {"type": "integer"}, "stdout": {"type": "string"}, "stderr": {"type": "string"}, "success": {"type": "boolean"}}},
+        permissions=["sys.exec"],
+        risk="high",
+        executor=run_cmd,
+        idempotent=False,
+    ))
+    registry.register(Capability(
+        name="system.which",
+        description="Find executable in PATH",
+        input_schema={"type": "object", "properties": {"command": {"type": "string"}}, "required": ["command"]},
+        output_schema={"type": "object", "properties": {"command": {"type": "string"}, "path": {"type": ["string", "null"]}, "found": {"type": "boolean"}}},
+        permissions=[],
+        risk="low",
+        executor=which,
+        idempotent=True,
+    ))
