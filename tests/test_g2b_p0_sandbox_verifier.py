@@ -37,8 +37,14 @@ class PythonSandboxTests(unittest.TestCase):
             run_python("import socket; s = socket.socket(); s.connect(('127.0.0.1', 80))")
 
     def test_timeout_kills_infinite_loop(self):
+        import time
+
+        start = time.monotonic()
         with self.assertRaises(TimeoutError):
             run_python("while True: pass", timeout_seconds=0.5)
+        # F5 regression: timeout path must return promptly (bounded reap),
+        # never hang on an unbounded communicate() after the kill.
+        self.assertLess(time.monotonic() - start, 10.0)
 
 
 class SemanticVerifierTests(unittest.TestCase):

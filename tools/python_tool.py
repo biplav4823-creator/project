@@ -165,7 +165,35 @@ def _kill_process_tree(pid: int) -> None:
                 timeout=10,
             )
         else:
-            os.killpg(os.getpgid(pid), signal.SIGKILL)
+            pgid = os.getpgid(pid)
+            if pgid == os.getpgrp():
+                # Child shares our process group (legacy spawn): never
+                # group-kill the parent. Kill only the child PID.
+                os.kill(pid, signal.SIGKILL)
+            else:
+                os.killpg(pgid, signal.SIGKILL)
+    except Exception:
+        pass
+
+
+def _reap(proc: subprocess.Popen, grace_seconds: float = 5.0) -> None:
+    """Wait for a killed child with a bounded grace period. Never hangs.
+
+    F5 root cause: the post-timeout ``proc.communicate()`` was unbounded; on
+    POSIX the group-kill could miss (or hit the parent's group), leaving a
+    live infinite-loop child whose pipes block ``communicate()`` forever.
+    """
+    try:
+        proc.communicate(timeout=grace_seconds)
+        return
+    except Exception:
+        pass
+    try:
+        proc.kill()
+    except Exception:
+        pass
+    try:
+        proc.wait(timeout=grace_seconds)
     except Exception:
         pass
 
@@ -204,12 +232,16 @@ def run_python(code: str, timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS) -> s
             cwd=workdir,
             env=_scrubbed_env(),
             creationflags=creationflags,
+            # POSIX: own session/process group so killpg targets only the
+            # child tree, never the parent test runner (F5 hang root cause).
+            start_new_session=(sys.platform != "win32"),
         )
         if sys.platform == "win32":
             try:
                 _assign_process_to_job(job_handle, proc)
             except _JobObjectError:
                 _kill_process_tree(proc.pid)
+                _reap(proc)
                 try:
                     import ctypes
 
@@ -221,7 +253,7 @@ def run_python(code: str, timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS) -> s
             stdout, stderr = proc.communicate(input=code, timeout=timeout)
         except subprocess.TimeoutExpired:
             _kill_process_tree(proc.pid)
-            proc.communicate()
+            _reap(proc)
             raise TimeoutError(
                 f"Python execution timed out after {timeout}s."
             ) from None
