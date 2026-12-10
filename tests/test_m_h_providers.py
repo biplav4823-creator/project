@@ -322,7 +322,55 @@ class TestProviderToolMocked:
         assert result["count"] == 2
 
 
-@pytest.mark.skip("GAP: no oversized-payload cap exists in core/llm.py or core/llm_diagnostics.py; not invented per spec.")
-def test_oversized_payload_gap_noted():
-    """There is no request/response size cap; per spec this is a reported gap, not an invented feature."""
-    pass
+def test_oversized_payload_cap_llm_and_diagnostics():
+    """Response size cap enforced; no planted secret leaks."""
+    import core.llm as _llm
+    import core.llm_diagnostics as _diag
+
+    big = (PLANTED_SECRET + " ").encode() * 200
+    resp = _mock_response(200, {"choices": [{"message": {"content": "ok"}}]})
+    resp.content = big
+    resp.headers = {"Content-Length": str(len(big))}
+    with mock.patch.object(_llm, "MAX_RESPONSE_BYTES", 1024), mock.patch.object(_llm.requests, "post", return_value=resp), mock.patch.object(_llm, "_api_key", return_value="sk-real-key-12345678"):
+        with _capture_model_events() as captured:
+            with pytest.raises(RuntimeError) as excinfo:
+                _llm._ask_omniroute([{"role": "user", "content": "hi"}], "m")
+    assert "size cap" in str(excinfo.value)
+    _assert_no_secret(str(excinfo.value))
+    for event in captured:
+        _assert_no_secret(json.dumps(event["payload"]))
+    seen=set(); stack=[excinfo.value]; msgs=[]
+    while stack:
+        c=stack.pop()
+        if c is None or id(c) in seen: continue
+        seen.add(id(c)); msgs.append(str(c)); stack.append(c.__cause__); stack.append(c.__context__)
+    _assert_no_secret("\n".join(msgs))
+
+    resp2 = _mock_response(200, {"message": {"content": "ok"}})
+    resp2.content = big
+    resp2.headers = {"Content-Length": str(len(big))}
+    with mock.patch.object(_llm, "MAX_RESPONSE_BYTES", 1024), mock.patch.object(_llm.requests, "post", return_value=resp2):
+        with _capture_model_events() as captured:
+            with pytest.raises(RuntimeError) as excinfo:
+                _llm._ask_ollama([{"role": "user", "content": "hi"}])
+    assert "size cap" in str(excinfo.value)
+    _assert_no_secret(str(excinfo.value))
+
+    resp3 = _mock_response(200, {"data": [{"id": "m"}]})
+    resp3.content = big
+    resp3.headers = {"Content-Length": str(len(big))}
+    with mock.patch.object(_diag, "MAX_RESPONSE_BYTES", 1024), mock.patch.object(_diag.requests, "get", return_value=resp3):
+        result = _diag.probe_omniroute("http://gateway.test/v1", api_key="key")
+    assert result["status"] != "ready"
+    assert "size cap" in result["detail"]
+    _assert_no_secret(json.dumps(result))
+
+    resp4 = _mock_response(200, {"models": [{"name": "m"}]})
+    resp4.content = big
+    resp4.headers = {"Content-Length": str(len(big))}
+    with mock.patch.object(_diag, "MAX_RESPONSE_BYTES", 1024), mock.patch.object(_diag.requests, "get", return_value=resp4):
+        result = _diag.probe_ollama("http://127.0.0.1:11434")
+    assert result["status"] != "ready"
+    assert "size cap" in result["detail"]
+    _assert_no_secret(json.dumps(result))
+
