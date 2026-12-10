@@ -272,11 +272,18 @@ def last_provider():
 
 def ask_messages(messages, ollama_url=None, ollama_model=None):
     if LLM_PROVIDER == "ollama":
-        return _attributed(
-            "ollama",
-            ollama_model or OLLAMA_MODEL,
-            _ask_ollama(messages, ollama_url, ollama_model),
-        )
+        # Ollama-only mode. The provider exception is re-raised verbatim by
+        # _ask_ollama, so it must pass the redaction choke point before it can
+        # reach a sink (raised message, stdout/stderr, logs). The raw exception
+        # is preserved as __cause__ for classify()/recovery and local debugging.
+        try:
+            return _attributed(
+                "ollama",
+                ollama_model or OLLAMA_MODEL,
+                _ask_ollama(messages, ollama_url, ollama_model),
+            )
+        except Exception as ollama_error:
+            raise RuntimeError(redact(str(ollama_error))) from ollama_error
     try:
         _model = get_active_model()
         return _attributed("omniroute", _model, _ask_omniroute(messages, _model))
@@ -288,11 +295,18 @@ def ask_messages(messages, ollama_url=None, ollama_model=None):
                 _ask_ollama(messages, ollama_url, ollama_model),
             )
         except Exception as ollama_error:
-            raise RuntimeError(
+            # Sinks 7 & 8: the raised exception message and anything printed from
+            # it. _error_summary() scrubs provider text, but a *generic* exception
+            # is re-raised verbatim by _ask_ollama/_ask_omniroute, so sweep the
+            # whole message through the single redaction choke point. The raw
+            # exceptions remain attached as __cause__ for classify()/recovery and
+            # for JARVIS_DEBUG_ERRORS local debugging.
+            summary = (
                 "Both OmniRoute and Ollama failed. "
                 f"OmniRoute: {_error_summary(omni_error)}; "
                 f"Ollama: {_error_summary(ollama_error)}"
-            ) from ollama_error
+            )
+            raise RuntimeError(redact(summary)) from ollama_error
 
 
 def ask_ollama(prompt, system=None):
