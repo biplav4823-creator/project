@@ -288,11 +288,21 @@ def last_provider():
 
 def ask_messages(messages, ollama_url=None, ollama_model=None):
     if LLM_PROVIDER == "ollama":
-        return _attributed(
-            "ollama",
-            ollama_model or OLLAMA_MODEL,
-            _ask_ollama(messages, ollama_url, ollama_model),
-        )
+        pending_error = None
+        try:
+            return _attributed(
+                "ollama",
+                ollama_model or OLLAMA_MODEL,
+                _ask_ollama(messages, ollama_url, ollama_model),
+            )
+        except Exception as caught:
+            redacted_message, changed = safe_error_message(caught)
+            if changed:
+                pending_error = RuntimeError(redacted_message)
+            else:
+                raise
+        if pending_error is not None:
+            raise pending_error from None
     pending_message = None
     try:
         _model = get_active_model()
