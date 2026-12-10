@@ -1,4 +1,5 @@
 import inspect
+import threading
 from dataclasses import dataclass
 from typing import Any
 
@@ -42,6 +43,8 @@ class ToolRuntime:
         self.delegation_budget = delegation_budget
         self.artifact_store = artifact_store
         self.secret_broker = secret_broker
+        self._delegation_shared = {"calls": 0}
+        self._delegate_lock = threading.RLock()
 
     def has_tool(self, name: str) -> bool:
         return self.registry.has(name)
@@ -265,8 +268,9 @@ class ToolRuntime:
             )
         from core.delegation import Delegator, DelegationError
         try:
-            delegator = Delegator(self.delegation_budget)
-            return delegator.delegate(name, fn, permissions, output_schema, verify)
+            with self._delegate_lock:
+                delegator = Delegator(self.delegation_budget, _shared=self._delegation_shared)
+                return delegator.delegate(name, fn, permissions, output_schema, verify)
         except Exception as exc:
             from core.errors import classify
             info = classify(exc)

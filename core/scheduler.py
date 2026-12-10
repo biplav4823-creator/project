@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
+import threading
 import time
 from typing import Any, Callable, Dict, List, Optional
 
@@ -20,7 +21,8 @@ MIN_INTERVAL = 1
 class Scheduler:
     def __init__(self, path: str = ":memory:", clock: Callable[[], float] = time.time):
         self._clock = clock
-        self._db = sqlite3.connect(path)
+        self._lock = threading.Lock()
+        self._db = sqlite3.connect(path, check_same_thread=False)
         self._db.row_factory = sqlite3.Row
         self._db.execute(
             """CREATE TABLE IF NOT EXISTS schedule (
@@ -58,29 +60,41 @@ class Scheduler:
         if len(text) > 10000:
             raise ValueError("payload too large")
         first = self._clock() + interval_seconds if start_at is None else float(start_at)
-        try:
-            cur = self._db.execute(
-                "INSERT INTO schedule(name, interval_seconds, next_run, max_runs, payload)"
-                " VALUES (?,?,?,?,?)",
-                (name, interval_seconds, first, max_runs, text),
-            )
-        except sqlite3.IntegrityError:
-            raise ValueError("name already scheduled") from None
-        self._db.commit()
+        with self._lock:
+            try:
+                cur = self._db.execute(
+                    "INSERT INTO schedule(name, interval_seconds, next_run, max_runs, payload)"
+                    " VALUES (?,?,?,?,?)",
+                    (name, interval_seconds, first, max_runs, text),
+                )
+            except sqlite3.IntegrityError:
+                raise ValueError("name already scheduled") from None
+            self._db.commit()
         return int(cur.lastrowid)
 
     def due(self, now: Optional[float] = None) -> List[Dict[str, Any]]:
         now = self._clock() if now is None else now
-        rows = self._db.execute(
-            "SELECT * FROM schedule WHERE enabled = 1 AND next_run <= ? ORDER BY next_run, id",
-            (now,),
-        ).fetchall()
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT * FROM schedule WHERE enabled = 1 AND next_run <= ? ORDER BY next_run, id",
+                (now,),
+            ).fetchall()
         return [self._row(r) for r in rows]
 
     def run_due(self, handler: Callable[[Dict[str, Any]], Any], now: Optional[float] = None):
         now = self._clock() if now is None else now
         summary = {"ran": 0, "failed": 0, "disabled": []}
         for job in self.due(now):
+            claimed_next = now + job["interval_seconds"]
+            with self._lock:
+                cur = self._db.execute(
+                    "UPDATE schedule SET next_run=? WHERE id=? AND next_run=? AND enabled=1",
+                    (claimed_next, job["id"], job["next_run"]),
+                )
+                claimed = cur.rowcount == 1
+                self._db.commit()
+            if not claimed:
+                continue
             try:
                 handler(job)
                 ok = True
@@ -95,30 +109,34 @@ class Scheduler:
                 enabled = 0
             if enabled == 0:
                 summary["disabled"].append(job["name"])
-            self._db.execute(
-                "UPDATE schedule SET runs=?, failures=?, last_run=?, next_run=?, enabled=?"
-                " WHERE id=?",
-                (runs, failures, now, now + job["interval_seconds"], enabled, job["id"]),
-            )
+            with self._lock:
+                self._db.execute(
+                    "UPDATE schedule SET runs=?, failures=?, last_run=?, next_run=?, enabled=?"
+                    " WHERE id=?",
+                    (runs, failures, now, claimed_next, enabled, job["id"]),
+                )
+                self._db.commit()
             summary["ran" if ok else "failed"] += 1
-        self._db.commit()
         return summary
 
     def set_enabled(self, name: str, enabled: bool) -> None:
-        cur = self._db.execute(
-            "UPDATE schedule SET enabled=?, failures=0 WHERE name=?", (1 if enabled else 0, name)
-        )
-        self._db.commit()
+        with self._lock:
+            cur = self._db.execute(
+                "UPDATE schedule SET enabled=?, failures=0 WHERE name=?", (1 if enabled else 0, name)
+            )
+            self._db.commit()
         if cur.rowcount == 0:
             raise ValueError("unknown job")
 
     def remove(self, name: str) -> bool:
-        cur = self._db.execute("DELETE FROM schedule WHERE name=?", (name,))
-        self._db.commit()
-        return cur.rowcount > 0
+        with self._lock:
+            cur = self._db.execute("DELETE FROM schedule WHERE name=?", (name,))
+            self._db.commit()
+            return cur.rowcount > 0
 
     def get(self, name: str) -> Optional[Dict[str, Any]]:
-        row = self._db.execute("SELECT * FROM schedule WHERE name=?", (name,)).fetchone()
+        with self._lock:
+            row = self._db.execute("SELECT * FROM schedule WHERE name=?", (name,)).fetchone()
         return self._row(row) if row else None
 
     @staticmethod
@@ -129,4 +147,5 @@ class Scheduler:
         return data
 
     def close(self) -> None:
-        self._db.close()
+        with self._lock:
+            self._db.close()

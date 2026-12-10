@@ -78,13 +78,16 @@ class MemoryStore:
         if not isinstance(source, str) or not source.strip():
             raise ValueError("source (provenance) required")
         clean = redact(text)
+        clean_source = redact(source.strip())[:200]
+        clean_tags = sorted({redact(str(t))[:50] for t in tags})
+        clean_job = redact(str(job_id)) if job_id is not None else None
         cur = self._db.execute(
             "INSERT INTO mem(namespace,text,source,tags,job_id,created_at)"
             " VALUES (?,?,?,?,?,?)",
             (
-                namespace, clean, source.strip()[:200],
-                json.dumps(sorted({str(t)[:50] for t in tags})),
-                job_id, datetime.now(timezone.utc).isoformat(),
+                namespace, clean, clean_source,
+                json.dumps(clean_tags),
+                clean_job, datetime.now(timezone.utc).isoformat(),
             ),
         )
         self._db.commit()
