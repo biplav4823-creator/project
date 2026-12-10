@@ -35,7 +35,7 @@ class SecretBroker:
         env_var = self._map.get(name)
         value = self._env.get(env_var, "") if env_var else ""
         outcome = "ok" if value else "unavailable"
-        self.audit.append({"name": name, "purpose": purpose[:100], "outcome": outcome})
+        self.audit.append({"name": name, "purpose": self.scrub(purpose)[:100], "outcome": outcome})
         if not value:
             raise SecretUnavailable(name)
         return value

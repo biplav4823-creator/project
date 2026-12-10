@@ -44,12 +44,17 @@ def test_ollama_only_failure_is_redacted():
     _assert_redacted(sec, str(ctx.value))
 
 
-def test_ollama_only_failure_keeps_raw_cause_for_recovery():
+def test_ollama_only_failure_preserves_redacted_type_without_raw_cause():
     sec = _planted()
     with mock.patch.object(llm, "LLM_PROVIDER", "ollama"), \
          mock.patch.object(llm, "_ask_ollama", side_effect=RuntimeError(sec)):
         with pytest.raises(RuntimeError) as ctx:
             llm.ask_messages([{"role": "user", "content": "hi"}])
-    # Callers that classify/recover need the original cause intact.
-    assert ctx.value.__cause__ is not None
-    assert isinstance(ctx.value.__cause__, RuntimeError)
+    # Security invariant wins over raw-cause preservation (reconciled with
+    # PR #11): a secret-bearing original must not stay reachable through
+    # __cause__/__context__. The redacted message still carries the
+    # original exception type name for classify()/recovery.
+    assert ctx.value.__cause__ is None
+    assert ctx.value.__context__ is None
+    assert "RuntimeError" in str(ctx.value)
+    _assert_redacted(sec, str(ctx.value))

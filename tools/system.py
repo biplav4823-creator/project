@@ -3,6 +3,7 @@ import os
 import sys
 import subprocess
 import json
+import shutil
 from typing import Any
 from capabilities.capability import Capability
 from capabilities.registry import CapabilityRegistry
@@ -14,9 +15,15 @@ _SAFE_ENV_KEYS = frozenset({
     "SYSTEMROOT", "WINDIR", "COMSPEC", "TEMP", "TMP", "PATH", "PATHEXT", "LANG", "LC_ALL",
 })
 
+# Windows builtins that require cmd.exe /c
+_WINDOWS_BUILTINS = frozenset({"echo", "dir", "ver", "cd", "md", "rd", "del", "copy", "move", "ren", "type", "cls"})
+
+# Allowlisted commands (executables + builtins)
+_ALLOWED_COMMANDS = frozenset({"echo", "dir", "ver"})
+
+
 def system_info(arguments: dict) -> Any:
-    env = os.environ
-    filtered = {k: v for k, v in env.items() if k in _SAFE_ENV_KEYS}
+    env_vars = {k: os.environ.get(k) for k in _SAFE_ENV_KEYS if k in os.environ}
     return {
         "platform": platform.platform(),
         "system": platform.system(),
@@ -25,13 +32,21 @@ def system_info(arguments: dict) -> Any:
         "machine": platform.machine(),
         "processor": platform.processor(),
         "python_version": sys.version,
-        "env_vars": filtered,
+        "env_vars": env_vars,
     }
+
+
+def _is_secret_env_name(key: str) -> bool:
+    lowered = key.lower()
+    return any(
+        s in lowered
+        for s in ("secret", "token", "password", "api_key", "credential", "private_key")
+    )
 
 
 def env_get(arguments: dict) -> Any:
     key = arguments["key"]
-    if key in _SAFE_ENV_KEYS:
+    if key in _SAFE_ENV_KEYS and not _is_secret_env_name(key):
         return {"key": key, "value": os.environ.get(key)}
     return {"error": "key not allowed", "success": False}
 
@@ -46,7 +61,15 @@ def env_set(arguments: dict) -> Any:
     return {"set": True, "key": key, "value": value}
 
 
-_ALLOWED_COMMANDS = frozenset({"echo", "dir", "ver"})
+def _prepare_cmd(cmd_list: list[str]) -> list[str]:
+    """Prepare command for execution, wrapping Windows builtins in cmd.exe /c."""
+    if not cmd_list:
+        return cmd_list
+    base = cmd_list[0].lower()
+    # On Windows, wrap builtins in cmd.exe /c
+    if platform.system() == "Windows" and base in _WINDOWS_BUILTINS:
+        return ["cmd.exe", "/c"] + cmd_list
+    return cmd_list
 
 
 def run_cmd(arguments: dict) -> Any:
@@ -59,18 +82,23 @@ def run_cmd(arguments: dict) -> Any:
         cmd_list = cmd.split()
     else:
         cmd_list = list(cmd)
+        for part in cmd_list:
+            if any(c in part for c in ["&&", "||", "|", ";", ">", "<", "&", "`", "$", "\n", "\r"]):
+                return {"error": "shell metacharacters not allowed", "success": False}
     if not cmd_list:
         return {"error": "empty command", "success": False}
     base = cmd_list[0].lower()
     if base not in _ALLOWED_COMMANDS:
         return {"error": f"command not allowed: {base!r}", "success": False}
     try:
+        prepared = _prepare_cmd(cmd_list)
         result = subprocess.run(
-            cmd_list,
+            prepared,
             capture_output=True,
             text=True,
             timeout=timeout,
             shell=False,
+            env={**os.environ, **_CHILD_ENV} if _CHILD_ENV else None,
         )
         return {
             "returncode": result.returncode,
@@ -89,9 +117,6 @@ def which(arguments: dict) -> Any:
     cmd = arguments["command"]
     path = shutil.which(cmd)
     return {"command": cmd, "path": path, "found": path is not None}
-
-
-import shutil
 
 
 def register(registry: CapabilityRegistry) -> None:

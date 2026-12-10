@@ -10,15 +10,16 @@ async def transcribe(arguments: dict) -> Any:
     if not audio_path:
         raise ValueError("audio_path required")
     return {
-        "text": "[STUB] Transcription not implemented",
+        "text": "",
         "language": arguments.get("language", "en"),
         "duration": 0.0,
         "confidence": 0.0,
+        "note": "STT transcription not implemented",
     }
 
 
 async def transcribe_stream(arguments: dict) -> Any:
-    return {"error": "Streaming not implemented", "text": ""}
+    return {"error": "STT streaming not implemented", "text": ""}
 
 
 def register(registry: CapabilityRegistry) -> None:
@@ -26,7 +27,7 @@ def register(registry: CapabilityRegistry) -> None:
         name="voice.stt.transcribe",
         description="Transcribe audio file to text (stub)",
         input_schema={"type": "object", "properties": {"audio_path": {"type": "string"}, "language": {"type": "string", "default": "en"}}, "required": ["audio_path"]},
-        output_schema={"type": "object", "properties": {"text": {"type": "string"}, "language": {"type": "string"}, "duration": {"type": "number"}, "confidence": {"type": "number"}}},
+        output_schema={"type": "object", "properties": {"text": {"type": "string"}, "language": {"type": "string"}, "duration": {"type": "number"}, "confidence": {"type": "number"}, "note": {"type": "string"}}},
         permissions=["voice.stt"],
         risk="low",
         executor=transcribe,

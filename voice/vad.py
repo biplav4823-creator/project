@@ -14,12 +14,12 @@ async def detect_activity(arguments: dict) -> Any:
         "segments": [],
         "total_speech_duration": 0.0,
         "total_silence_duration": 0.0,
-        "note": "VAD not implemented - stub",
+        "note": "VAD not implemented",
     }
 
 
 async def detect_stream(arguments: dict) -> Any:
-    return {"speech_detected": False, "segments": [], "error": "Streaming not implemented"}
+    return {"speech_detected": False, "segments": [], "error": "VAD streaming not implemented"}
 
 
 def register(registry: CapabilityRegistry) -> None:
@@ -27,7 +27,7 @@ def register(registry: CapabilityRegistry) -> None:
         name="voice.vad.detect",
         description="Detect voice activity in audio file (stub)",
         input_schema={"type": "object", "properties": {"audio_path": {"type": "string"}, "threshold": {"type": "number", "default": 0.5}}, "required": ["audio_path"]},
-        output_schema={"type": "object", "properties": {"speech_detected": {"type": "boolean"}, "segments": {"type": "array"}, "total_speech_duration": {"type": "number"}, "total_silence_duration": {"type": "number"}}},
+        output_schema={"type": "object", "properties": {"speech_detected": {"type": "boolean"}, "segments": {"type": "array"}, "total_speech_duration": {"type": "number"}, "total_silence_duration": {"type": "number"}, "note": {"type": "string"}}},
         permissions=["voice.vad"],
         risk="low",
         executor=detect_activity,
