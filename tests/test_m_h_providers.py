@@ -179,6 +179,58 @@ class TestLlmCoreMocked:
         for event in captured:
             _assert_no_secret(json.dumps(event["payload"]))
 
+    def test_raised_error_chain_contains_no_planted_secret_for_both_providers(self):
+        def chain_messages(exc):
+            seen = set()
+            stack = [exc]
+            messages = []
+            while stack:
+                current = stack.pop()
+                if current is None or id(current) in seen:
+                    continue
+                seen.add(id(current))
+                messages.append(str(current))
+                stack.append(current.__cause__)
+                stack.append(current.__context__)
+            return messages
+
+        def assert_chain_clean(exc):
+            _assert_no_secret("\n".join(chain_messages(exc)))
+
+        with mock.patch.object(
+            llm.requests,
+            "post",
+            side_effect=requests.ConnectionError(f"gateway refused {PLANTED_SECRET}"),
+        ), mock.patch.object(llm, "_api_key", return_value="sk-real-key-12345678"):
+            with pytest.raises(RuntimeError) as excinfo:
+                llm._ask_omniroute([{"role": "user", "content": "hi"}], "m")
+        assert_chain_clean(excinfo.value)
+
+        with mock.patch.object(
+            llm.requests,
+            "post",
+            side_effect=RuntimeError(f"upstream failed {PLANTED_SECRET}"),
+        ), mock.patch.object(llm, "_api_key", return_value="sk-real-key-12345678"):
+            with pytest.raises(RuntimeError) as excinfo:
+                llm._ask_omniroute([{"role": "user", "content": "hi"}], "m")
+        assert_chain_clean(excinfo.value)
+
+        with mock.patch.object(
+            llm.requests,
+            "post",
+            side_effect=requests.ConnectionError(PLANTED_SECRET + " connection refused"),
+        ):
+            with pytest.raises(Exception) as excinfo:
+                llm._ask_ollama([{"role": "user", "content": "hi"}])
+        assert_chain_clean(excinfo.value)
+
+        with mock.patch.object(llm, "LLM_PROVIDER", "omniroute"), mock.patch.object(
+            llm, "_ask_omniroute", side_effect=RuntimeError(PLANTED_SECRET)
+        ), mock.patch.object(llm, "_ask_ollama", side_effect=RuntimeError(PLANTED_SECRET)):
+            with pytest.raises(RuntimeError) as excinfo:
+                llm.ask_messages([{"role": "user", "content": "hi"}])
+        assert_chain_clean(excinfo.value)
+
     def test_ask_omniroute_success_returns_text_and_success_event(self):
         response = _mock_response(200, {"choices": [{"message": {"content": "gateway reply"}}]})
         with mock.patch.object(llm.requests, "post", return_value=response), mock.patch.object(

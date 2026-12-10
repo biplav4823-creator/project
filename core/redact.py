@@ -240,6 +240,15 @@ def redact_value(value: Any, _depth: int = 0, max_str: int = 500) -> Any:
         return REDACTION_ERROR
 
 
+def safe_error_message(exc: BaseException, cap: int = 500) -> tuple[str, bool]:
+    try:
+        raw = f"{type(exc).__name__}: {exc}"
+    except Exception:
+        return REDACTION_ERROR, True
+    redacted = redact(raw)
+    return redacted[:cap], redacted != raw
+
+
 def redact_error_payload(
     exc: BaseException,
     *,
@@ -250,7 +259,7 @@ def redact_error_payload(
 ) -> dict[str, Any]:
     """Build a secret-safe structured error payload for events and tool errors."""
     try:
-        msg = redact(f"{type(exc).__name__}: {exc}")[:cap]
+        msg = safe_error_message(exc, cap=cap)[0]
     except Exception:
         msg = REDACTION_ERROR
     return {

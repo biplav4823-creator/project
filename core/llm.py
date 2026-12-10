@@ -3,7 +3,7 @@ import requests
 import time
 import contextvars
 from typing import Any, Callable, Optional
-from core.redact import redact, redact_error_payload, redact_value
+from core.redact import redact, redact_error_payload, redact_value, safe_error_message
 from .config import (
     OLLAMA_URL, OLLAMA_MODEL,
     OMNIROUTE_BASE_URL, OMNIROUTE_MODEL, LLM_PROVIDER
@@ -84,21 +84,22 @@ def _api_key():
 
 def _request_omniroute(operation, request):
     """Make an OmniRoute request with actionable, secret-safe errors."""
+    pending_error = None
     try:
         response = request()
         response.raise_for_status()
         return response
-    except requests.Timeout as exc:
-        raise RuntimeError(
+    except requests.Timeout:
+        pending_error = RuntimeError(
             f"OmniRoute {operation} timed out. Check gateway health "
             "and provider response time."
-        ) from exc
-    except requests.ConnectionError as exc:
-        raise RuntimeError(
+        )
+    except requests.ConnectionError:
+        pending_error = RuntimeError(
             f"OmniRoute {operation} failed: cannot connect to "
             f"{OMNIROUTE_BASE_URL}. Check that the gateway is running "
             "and OMNIROUTE_BASE_URL is correct."
-        ) from exc
+        )
     except requests.HTTPError as exc:
         status = getattr(
             getattr(exc, "response", None), "status_code", None
@@ -106,10 +107,11 @@ def _request_omniroute(operation, request):
         status_text = (
             f"HTTP {status}" if status is not None else "an HTTP error"
         )
-        raise RuntimeError(
+        pending_error = RuntimeError(
             f"OmniRoute {operation} failed with {status_text}. "
             "Check the API key, endpoint path, and gateway logs."
-        ) from exc
+        )
+    raise pending_error from None
 
 
 def _error_summary(error):
@@ -162,6 +164,7 @@ def set_active_model(model_id):
 def _ask_omniroute(messages, model):
     start = time.monotonic()
     prompt_chars = sum(len(m.get("content", "")) for m in messages)
+    pending_error = None
     try:
         response = _request_omniroute(
             "chat completion",
@@ -212,9 +215,13 @@ def _ask_omniroute(messages, model):
             correlation_id=_current_job_id.get(),
         )
         _emit_model_event("omniroute", model, prompt_chars, 0, latency_ms, False, err)
-        if redact(str(e)) != str(e):
-            raise RuntimeError(err["message_redacted"]) from e
-        raise
+        redacted_message, changed = safe_error_message(e)
+        if changed:
+            pending_error = RuntimeError(redacted_message)
+        else:
+            raise
+    if pending_error is not None:
+        raise pending_error from None
 
 
 def _ask_ollama(messages, ollama_url=None, ollama_model=None):
@@ -224,6 +231,7 @@ def _ask_ollama(messages, ollama_url=None, ollama_model=None):
     url = (ollama_url or OLLAMA_URL).rstrip("/")
     if not url.endswith("/api/chat"):
         url += "/api/chat"
+    pending_error = None
     try:
         response = requests.post(
             url,
@@ -251,9 +259,13 @@ def _ask_ollama(messages, ollama_url=None, ollama_model=None):
             correlation_id=_current_job_id.get(),
         )
         _emit_model_event("ollama", model, prompt_chars, 0, latency_ms, False, err)
-        if redact(str(e)) != str(e):
-            raise RuntimeError(err["message_redacted"]) from e
-        raise
+        redacted_message, changed = safe_error_message(e)
+        if changed:
+            pending_error = RuntimeError(redacted_message)
+        else:
+            raise
+    if pending_error is not None:
+        raise pending_error from None
 
 
 _LAST_PROVIDER = {"provider": None, "model": None}
@@ -281,10 +293,12 @@ def ask_messages(messages, ollama_url=None, ollama_model=None):
             ollama_model or OLLAMA_MODEL,
             _ask_ollama(messages, ollama_url, ollama_model),
         )
+    pending_message = None
     try:
         _model = get_active_model()
         return _attributed("omniroute", _model, _ask_omniroute(messages, _model))
     except Exception as omni_error:
+        omni_summary = _error_summary(omni_error)
         try:
             return _attributed(
                 "ollama",
@@ -292,11 +306,12 @@ def ask_messages(messages, ollama_url=None, ollama_model=None):
                 _ask_ollama(messages, ollama_url, ollama_model),
             )
         except Exception as ollama_error:
-            raise RuntimeError(
+            pending_message = (
                 "Both OmniRoute and Ollama failed. "
-                f"OmniRoute: {_error_summary(omni_error)}; "
+                f"OmniRoute: {omni_summary}; "
                 f"Ollama: {_error_summary(ollama_error)}"
-            ) from ollama_error
+            )
+    raise RuntimeError(_scrub(pending_message or "Both OmniRoute and Ollama failed.")) from None
 
 
 def ask_ollama(prompt, system=None):
