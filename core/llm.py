@@ -212,6 +212,8 @@ def _ask_omniroute(messages, model):
             correlation_id=_current_job_id.get(),
         )
         _emit_model_event("omniroute", model, prompt_chars, 0, latency_ms, False, err)
+        if redact(str(e)) != str(e):
+            raise RuntimeError(err["message_redacted"]) from e
         raise
 
 
@@ -249,6 +251,8 @@ def _ask_ollama(messages, ollama_url=None, ollama_model=None):
             correlation_id=_current_job_id.get(),
         )
         _emit_model_event("ollama", model, prompt_chars, 0, latency_ms, False, err)
+        if redact(str(e)) != str(e):
+            raise RuntimeError(err["message_redacted"]) from e
         raise
 
 
