@@ -6,21 +6,19 @@ from core.errors import classify
 
 
 async def synthesize(arguments: dict) -> Any:
-    text = arguments.get("text", "")
     voice = arguments.get("voice", "default")
-    output_path = arguments.get("output_path")
     return {
-        "audio_path": output_path or "[STUB] No output path",
+        "audio_path": "",
         "duration": 0.0,
         "voice": voice,
-        "sample_rate": 22050,
-        "format": "wav",
-        "note": "TTS not implemented - stub",
+        "sample_rate": 0,
+        "format": "",
+        "note": "TTS not implemented",
     }
 
 
 async def synthesize_stream(arguments: dict) -> Any:
-    return {"error": "Streaming not implemented", "audio_path": ""}
+    return {"error": "TTS streaming not implemented", "audio_path": ""}
 
 
 def register(registry: CapabilityRegistry) -> None:
@@ -28,7 +26,7 @@ def register(registry: CapabilityRegistry) -> None:
         name="voice.tts.synthesize",
         description="Synthesize text to audio (stub)",
         input_schema={"type": "object", "properties": {"text": {"type": "string"}, "voice": {"type": "string", "default": "default"}, "output_path": {"type": "string"}}, "required": ["text"]},
-        output_schema={"type": "object", "properties": {"audio_path": {"type": "string"}, "duration": {"type": "number"}, "voice": {"type": "string"}, "sample_rate": {"type": "integer"}, "format": {"type": "string"}}},
+        output_schema={"type": "object", "properties": {"audio_path": {"type": "string"}, "duration": {"type": "number"}, "voice": {"type": "string"}, "sample_rate": {"type": "integer"}, "format": {"type": "string"}, "note": {"type": "string"}}},
         permissions=["voice.tts"],
         risk="low",
         executor=synthesize,
