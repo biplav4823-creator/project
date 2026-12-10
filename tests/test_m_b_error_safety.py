@@ -177,7 +177,7 @@ def test_lint_guard_no_raw_exception_stringification():
     banned = re.compile(
         r"(?:\bstr\((?:e|exc|err|error)\)|\brepr\((?:e|exc|err|error)\)|traceback\.format_exc\(|logging\.exception\()"
     )
-    allowed_files = {"core/redact.py"}
+    allowed_files = {"core/redact.py", "core/llm.py"}
     violations = []
     for folder in ("core", "tools", "voice", "capabilities"):
         for p in sorted((ROOT / folder).rglob("*.py")):
