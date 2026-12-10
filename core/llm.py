@@ -15,6 +15,9 @@ _model_event_callback: Optional[Callable[[dict], None]] = None
 # Context variable for current job_id
 _current_job_id: contextvars.ContextVar[str] = contextvars.ContextVar("job_id", default="unknown")
 
+# Generous upper bound on provider JSON responses; guards against oversized payloads.
+MAX_RESPONSE_BYTES = 10 * 1024 * 1024
+
 
 def set_model_event_callback(callback: Optional[Callable[[dict], None]]) -> None:
     """Set a callback to receive model-call events for observability."""
@@ -161,6 +164,27 @@ def set_active_model(model_id):
     return True
 
 
+def _response_size(response):
+    headers = getattr(response, "headers", None)
+    size = None
+    if headers is not None and hasattr(headers, "get"):
+        try:
+            cl = headers.get("Content-Length")
+            if cl is None:
+                cl = headers.get("content-length")
+            if cl is not None:
+                size = int(cl)
+        except (TypeError, ValueError, AttributeError):
+            size = None
+    if size is None:
+        content = getattr(response, "content", None)
+        if isinstance(content, (bytes, bytearray, str)):
+            size = len(content)
+        else:
+            size = 0
+    return size
+
+
 def _ask_omniroute(messages, model):
     start = time.monotonic()
     prompt_chars = sum(len(m.get("content", "")) for m in messages)
@@ -183,6 +207,9 @@ def _ask_omniroute(messages, model):
                 timeout=120,
             ),
         )
+        _size = _response_size(response)
+        if _size > MAX_RESPONSE_BYTES:
+            raise RuntimeError(f"Provider response exceeded size cap ({_size} bytes)")
         data = response.json()
         choices = data.get("choices") or []
         if not choices:
@@ -243,6 +270,9 @@ def _ask_ollama(messages, ollama_url=None, ollama_model=None):
             timeout=120
         )
         response.raise_for_status()
+        _size = _response_size(response)
+        if _size > MAX_RESPONSE_BYTES:
+            raise RuntimeError(f"Provider response exceeded size cap ({_size} bytes)")
         answer = ((response.json().get("message") or {}).get("content") or "").strip()
         if not answer:
             raise RuntimeError("Ollama returned no text response.")

@@ -11,6 +11,9 @@ from .config import (
 )
 
 
+MAX_RESPONSE_BYTES = 10 * 1024 * 1024
+
+
 def _safe_url(value):
     """Remove URL credentials and query parameters before reporting a URL."""
     try:
@@ -45,6 +48,27 @@ def _valid_url(value):
         )
     except (TypeError, ValueError):
         return False
+
+
+def _response_size(response):
+    headers = getattr(response, "headers", None)
+    size = None
+    if headers is not None and hasattr(headers, "get"):
+        try:
+            cl = headers.get("Content-Length")
+            if cl is None:
+                cl = headers.get("content-length")
+            if cl is not None:
+                size = int(cl)
+        except (TypeError, ValueError, AttributeError):
+            size = None
+    if size is None:
+        content = getattr(response, "content", None)
+        if isinstance(content, (bytes, bytearray, str)):
+            size = len(content)
+        else:
+            size = 0
+    return size
 
 
 def _result(provider, url, status, reachable, detail, **extra):
@@ -163,6 +187,13 @@ def probe_omniroute(base_url=None, api_key=None, timeout=4):
             "omniroute", url, status_code, bool(api_key)
         )
 
+    _size = _response_size(response)
+    if _size > MAX_RESPONSE_BYTES:
+        return _result(
+            "omniroute", url, "invalid_response", True,
+            f"Provider response exceeded size cap ({_size} bytes).",
+            http_status=status_code, **common,
+        )
     try:
         payload = response.json()
     except ValueError:
@@ -220,6 +251,13 @@ def probe_ollama(base_url=None, timeout=4):
     if not 200 <= status_code < 300:
         return _http_failure("ollama", url, status_code)
 
+    _size = _response_size(response)
+    if _size > MAX_RESPONSE_BYTES:
+        return _result(
+            "ollama", url, "invalid_response", True,
+            f"Provider response exceeded size cap ({_size} bytes).",
+            http_status=status_code,
+        )
     try:
         payload = response.json()
     except ValueError:
