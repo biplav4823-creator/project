@@ -331,3 +331,6 @@
 - **Output**: Clean (no whitespace errors)
 - **Status**: VERIFIED
 
+
+## Final closure: provider response size caps
+MAX_RESPONSE_BYTES=10MB in core/llm.py and core/llm_diagnostics.py. Oversized GAP closed for responses. 190 passed, 0 skipped.
