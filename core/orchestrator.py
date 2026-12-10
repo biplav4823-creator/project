@@ -1054,7 +1054,7 @@ class Orchestrator:
                     "capability": route.tool,
                     "execution_id": execution_id,
                     "reused": reused_execution,
-                    "reason": str(exc),
+                    "reason": classify(exc).message,
                 },
             )
             self._persist_state(state)
@@ -1076,7 +1076,7 @@ class Orchestrator:
                     "capability": route.tool,
                     "execution_id": execution_id,
                     "status": "error",
-                    "reason": str(exc),
+                    "reason": classify(exc).message,
                 },
             )
             self._persist_state(state)
