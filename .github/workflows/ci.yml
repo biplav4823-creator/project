@@ -32,3 +32,8 @@ jobs:
 
       - name: Run compilation and complete regression baseline
         run: python verify_pre_master.py
+
+      - name: Run pytest suite
+        run: python -m pytest tests -q
+        env:
+          JARVIS_STATE_DB: ${{ runner.temp }}/jarvis-ci-state.db
