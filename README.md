@@ -91,8 +91,7 @@ Key modules:
 
 ```powershell
 # 1. Install the base runtime (add data / mathematics as needed)
-pip install -r requirements/base.txt
-pip install -r requirements/development.txt
+pip install -r requirements/all.txt
 
 # 2. Configure providers
 copy .env.example .env   # then edit
