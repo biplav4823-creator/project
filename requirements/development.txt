@@ -1,3 +1,8 @@
 -r base.txt
 pytest
 hypothesis
+ruff
+mypy
+pytest-cov
+pip-audit
+bandit
