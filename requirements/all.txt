@@ -1,11 +1,4 @@
-matplotlib
-numpy
-pandas
-psutil
-pydantic
-pytest
-python-dotenv
-requests
-rich
-scipy
-sympy
+-r base.txt
+-r development.txt
+-r data.txt
+-r mathematics.txt
