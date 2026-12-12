@@ -1,4 +1,4 @@
-﻿from capabilities.capability import Capability
+from capabilities.capability import Capability
 from core.approval import ApprovalGate
 from core.interrupt import InterruptEngine
 

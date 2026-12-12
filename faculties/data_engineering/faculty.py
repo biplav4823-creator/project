@@ -1,4 +1,4 @@
-﻿from .capabilities import (
+from .capabilities import (
     csv_parse,
     csv_serialize,
     schema_inspect,

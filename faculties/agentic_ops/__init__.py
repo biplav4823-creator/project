@@ -1,1 +1,1 @@
-﻿from .faculty import register_agentic_ops
+from .faculty import register_agentic_ops

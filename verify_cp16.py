@@ -1,4 +1,4 @@
-﻿from core.main import create_agent
+from core.main import create_agent
 from core.state import JobState
 
 
