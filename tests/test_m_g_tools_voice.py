@@ -305,8 +305,9 @@ class TestSystemRunCmd:
         result = _exec("system.run", {"cmd": ["dir"]})
         assert result["success"] is True
 
-        result = _exec("system.run", {"cmd": ["ver"]})
-        assert result["success"] is True
+        if sys.platform == "win32":
+            result = _exec("system.run", {"cmd": ["ver"]})
+            assert result["success"] is True
 
 
 class TestSystemEnvGet:
@@ -432,9 +433,10 @@ class TestSystemWhich:
     """System tool: which command."""
 
     def test_which_works(self):
-        result = _exec("system.which", {"command": "cmd.exe"})
+        command = "cmd.exe" if sys.platform == "win32" else "sh"
+        result = _exec("system.which", {"command": command})
         assert result["found"] is True
-        assert result["command"] == "cmd.exe"
+        assert result["command"] == command
         assert result["path"] is not None
 
     def test_which_not_found(self):

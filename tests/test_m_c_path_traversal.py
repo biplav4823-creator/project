@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import pathlib
 import subprocess
+import sys
 from unittest import mock
 
 import pytest
@@ -89,13 +90,19 @@ def test_files_junction_escape_denied(tmp_path, monkeypatch):
 
     ws, outside = _setup_workspace(tmp_path, monkeypatch)
     junc = ws / "escape_junc"
-    proc = subprocess.run(
-        ["cmd", "/c", "mklink", "/J", str(junc), str(outside)],
-        capture_output=True,
-        text=True,
-    )
-    if proc.returncode != 0:
-        pytest.skip(f"BLOCKED by OS: mklink /J failed: {proc.stderr.strip()}")
+    if sys.platform == "win32":
+        proc = subprocess.run(
+            ["cmd", "/c", "mklink", "/J", str(junc), str(outside)],
+            capture_output=True,
+            text=True,
+        )
+        if proc.returncode != 0:
+            pytest.skip(f"BLOCKED by OS: mklink /J failed: {proc.stderr.strip()}")
+    else:
+        try:
+            os.symlink(outside, junc, target_is_directory=True)
+        except OSError as exc:
+            pytest.skip(f"BLOCKED by OS: symlink failed: {exc}")
 
     with pytest.raises((PermissionError, ValueError)):
         read_file({"path": "escape_junc/secret.txt"})
@@ -105,6 +112,7 @@ def test_files_junction_escape_denied(tmp_path, monkeypatch):
     assert not (outside / "pwned.txt").exists()
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="handle-based TOCTOU verification is Windows-only (GetFinalPathNameByHandleW); tools/files.py verification is a no-op on POSIX")
 def test_files_toctou_handle_verification_catches_swap(tmp_path, monkeypatch):
     import tools.files as files_mod
 
@@ -149,17 +157,23 @@ def test_artifact_store_containment_against_junction(tmp_path):
     store = ArtifactStore(str(store_dir))
     aid = store.put(b"hello artifact", kind="test_kind")
 
-    # Replace blobs/<prefix> with a junction to outside if permitted
+    # Replace blobs/<prefix> with a junction/symlink to outside if permitted
     prefix_dir = store_dir / "blobs" / aid[:2]
     import shutil
     shutil.rmtree(prefix_dir)
-    proc = subprocess.run(
-        ["cmd", "/c", "mklink", "/J", str(prefix_dir), str(outside)],
-        capture_output=True,
-        text=True,
-    )
-    if proc.returncode != 0:
-        pytest.skip(f"BLOCKED by OS: mklink /J failed: {proc.stderr.strip()}")
+    if sys.platform == "win32":
+        proc = subprocess.run(
+            ["cmd", "/c", "mklink", "/J", str(prefix_dir), str(outside)],
+            capture_output=True,
+            text=True,
+        )
+        if proc.returncode != 0:
+            pytest.skip(f"BLOCKED by OS: mklink /J failed: {proc.stderr.strip()}")
+    else:
+        try:
+            os.symlink(outside, prefix_dir, target_is_directory=True)
+        except OSError as exc:
+            pytest.skip(f"BLOCKED by OS: symlink failed: {exc}")
 
     with pytest.raises((ArtifactError, PermissionError)):
         store.put(b"hello artifact", kind="test_kind")
