@@ -81,8 +81,48 @@ def _resolve_contained(raw: str) -> tuple[pathlib.Path, list[pathlib.Path]]:
     return resolved, roots
 
 
-def _verify_handle_within_roots(file_obj: Any, roots: list[pathlib.Path]) -> None:
+def _verify_fd_identity(fd: int, expected_resolved: pathlib.Path | None) -> None:
+    if expected_resolved is None:
+        raise PermissionError("Unable to verify open file handle identity (TOCTOU)")
+    try:
+        fd_stat = os.fstat(fd)
+        expected_stat = os.stat(expected_resolved)
+    except OSError as exc:
+        raise PermissionError(
+            "Unable to verify open file handle identity (TOCTOU)"
+        ) from exc
+    fd_identity = (fd_stat.st_dev, fd_stat.st_ino)
+    expected_identity = (expected_stat.st_dev, expected_stat.st_ino)
+    if fd_identity != expected_identity:
+        raise PermissionError("Open handle identity mismatch (TOCTOU)")
+
+
+def _verify_handle_within_roots(
+    file_obj: Any,
+    roots: list[pathlib.Path],
+    expected_resolved: pathlib.Path | None = None,
+) -> None:
     if os.name != "nt":
+        try:
+            fd = file_obj.fileno()
+        except Exception as exc:
+            raise PermissionError(
+                "Unable to verify open file handle path (TOCTOU)"
+            ) from exc
+        try:
+            link_target = os.readlink(f"/proc/self/fd/{fd}")
+        except OSError:
+            link_target = None
+        if link_target is not None:
+            link_target = link_target.removesuffix(" (deleted)")
+            resolved_link = pathlib.Path(os.path.realpath(link_target))
+            if not _is_within_roots(resolved_link, roots):
+                raise PermissionError(
+                    "Open handle resolved outside allowed roots (TOCTOU)"
+                )
+            if expected_resolved is None:
+                return
+        _verify_fd_identity(fd, expected_resolved)
         return
     import msvcrt
 
@@ -105,7 +145,7 @@ def read_file(arguments: dict) -> Any:
     if not path.is_file():
         raise FileNotFoundError(redact(f"Not a file: {path.name}"))
     with open(path, "r", encoding="utf-8") as f:
-        _verify_handle_within_roots(f, roots)
+        _verify_handle_within_roots(f, roots, path)
         content = f.read(MAX_FILE_BYTES + 1)
     if len(content.encode("utf-8")) > MAX_FILE_BYTES:
         raise ValueError("File exceeds maximum allowed size")
@@ -126,7 +166,7 @@ def write_file(arguments: dict) -> Any:
     fd, tmp_name = tempfile.mkstemp(dir=str(path.parent), prefix=".jarvis_tmp_")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            _verify_handle_within_roots(f, roots)
+            _verify_handle_within_roots(f, roots, pathlib.Path(tmp_name))
             f.write(content)
         if not _is_within_roots(path, roots):
             raise PermissionError("Target path escaped allowed roots")
@@ -150,7 +190,7 @@ def append_file(arguments: dict) -> Any:
     if not _is_within_roots(path.parent, roots):
         raise PermissionError("Parent directory escaped allowed roots")
     with open(path, "a", encoding="utf-8") as f:
-        _verify_handle_within_roots(f, roots)
+        _verify_handle_within_roots(f, roots, path)
         f.write(content)
     return {"appended": len(content), "path": str(path)}
 

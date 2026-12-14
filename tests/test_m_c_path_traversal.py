@@ -112,7 +112,6 @@ def test_files_junction_escape_denied(tmp_path, monkeypatch):
     assert not (outside / "pwned.txt").exists()
 
 
-@pytest.mark.skipif(sys.platform != "win32", reason="handle-based TOCTOU verification is Windows-only (GetFinalPathNameByHandleW); tools/files.py verification is a no-op on POSIX")
 def test_files_toctou_handle_verification_catches_swap(tmp_path, monkeypatch):
     import tools.files as files_mod
 
@@ -132,6 +131,28 @@ def test_files_toctou_handle_verification_catches_swap(tmp_path, monkeypatch):
     with mock.patch("builtins.open", side_effect=swapped_open):
         with pytest.raises(PermissionError):
             files_mod.read_file({"path": "victim.txt"})
+
+
+def test_files_fd_identity_matches_expected_file(tmp_path):
+    import tools.files as files_mod
+
+    expected = tmp_path / "expected.txt"
+    expected.write_text("inside ok", encoding="utf-8")
+    resolved = pathlib.Path(os.path.realpath(str(expected)))
+    with open(expected, encoding="utf-8") as f:
+        files_mod._verify_fd_identity(f.fileno(), resolved)
+
+
+def test_files_fd_identity_rejects_other_file(tmp_path):
+    import tools.files as files_mod
+
+    expected = tmp_path / "expected.txt"
+    expected.write_text("inside ok", encoding="utf-8")
+    other = tmp_path / "other.txt"
+    other.write_text("other", encoding="utf-8")
+    resolved = pathlib.Path(os.path.realpath(str(expected)))
+    with open(other, encoding="utf-8") as f, pytest.raises(PermissionError):
+        files_mod._verify_fd_identity(f.fileno(), resolved)
 
 
 def test_files_write_size_cap_and_secret_safe_error(tmp_path, monkeypatch):
