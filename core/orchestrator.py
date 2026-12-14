@@ -1347,5 +1347,3 @@ class Orchestrator:
             return self._execute_state(state, plan, tools)
         finally:
             self._release_job_lease(state.job_id)
-
-

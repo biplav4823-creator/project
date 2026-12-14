@@ -57,4 +57,3 @@ Any credential, token, key, or high-entropy secret matching:
 6. Tool outputs (`tools/system.py`, `tools/files.py`, `core/tool_runtime.py`) -> tested in M-B (`T-M-B-SINK`)
 7. Exceptions & recovery metadata (`core/errors.py`, `core/recovery.py`) -> tested in M-B (`T-M-B-SINK`)
 8. `stdout` / `stderr` -> tested in M-B (`T-M-B-SINK`)
-

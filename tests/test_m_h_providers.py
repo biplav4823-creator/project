@@ -373,4 +373,3 @@ def test_oversized_payload_cap_llm_and_diagnostics():
     assert result["status"] != "ready"
     assert "size cap" in result["detail"]
     _assert_no_secret(json.dumps(result))
-
