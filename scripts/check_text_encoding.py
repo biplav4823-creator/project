@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Check tracked text files for UTF-8 BOMs and scoped CRLF line endings.
+"""Check tracked text files for UTF-8 BOMs, CRLF line endings, and a single
+trailing newline.
 
 Usage:
     python scripts/check_text_encoding.py [PATH ...]
 
 With no paths, checks every file reported by ``git ls-files``.
-With explicit paths, checks exactly those files (both checks apply
-to explicitly listed files). Exit codes: 0 clean, 1 violations,
+With explicit paths, checks exactly those files (all checks apply to
+explicitly listed files). The CRLF check applies to every textish file
+(there is no per-path scope exemption). Exit codes: 0 clean, 1 violations,
 2 usage or I/O error. Output is sorted and deterministic.
 """
 
@@ -34,15 +36,8 @@ TEXT_NAMES = {
     "mypy.ini",
     ".coveragerc",
     ".gitignore",
+    ".env.example",
 }
-CRLF_NAMES = {
-    ".editorconfig",
-    ".gitattributes",
-    "ruff.toml",
-    "mypy.ini",
-    ".coveragerc",
-}
-CRLF_PREFIXES = ("requirements/", ".github/", "scripts/")
 BOM = b"\xef\xbb\xbf"
 
 
@@ -53,15 +48,6 @@ def is_textish(path):
     return PurePosixPath(name).suffix.lower() in TEXT_SUFFIXES
 
 
-def crlf_in_scope(path, explicit):
-    if explicit:
-        return True
-    posix = path.replace("\\", "/")
-    if posix.startswith(CRLF_PREFIXES):
-        return True
-    return PurePosixPath(posix).name in CRLF_NAMES and "/" not in posix.strip("/")
-
-
 def tracked_files():
     proc = subprocess.run(
         ["git", "ls-files"], capture_output=True, text=True, check=False
@@ -70,6 +56,20 @@ def tracked_files():
         print("error: git ls-files failed: " + proc.stderr.strip(), file=sys.stderr)
         raise SystemExit(2)
     return [line for line in proc.stdout.splitlines() if line]
+
+
+def check_file(path, data):
+    violations = []
+    if data[:3] == BOM:
+        violations.append(path + ":1: BOM")
+    if b"\r\n" in data:
+        segments = data.split(b"\n")
+        for number, segment in enumerate(segments[:-1], start=1):
+            if segment.endswith(b"\r"):
+                violations.append(path + ":" + str(number) + ": CRLF")
+    if data == b"" or not (data.endswith(b"\n") and not data.endswith(b"\n\n")):
+        violations.append(path + ": missing-or-multiple trailing newline")
+    return violations
 
 
 def main(argv):
@@ -84,13 +84,9 @@ def main(argv):
             print(path + ": IO_ERROR " + str(exc), file=sys.stderr)
             io_error = True
             continue
-        if is_textish(path) and data[:3] == BOM:
-            violations.append(path + ":1: BOM")
-        if crlf_in_scope(path, explicit):
-            segments = data.split(b"\n")
-            for number, segment in enumerate(segments[:-1], start=1):
-                if segment.endswith(b"\r"):
-                    violations.append(path + ":" + str(number) + ": CRLF")
+        if not is_textish(path):
+            continue
+        violations.extend(check_file(path, data))
     for violation in violations:
         print(violation)
     if io_error:

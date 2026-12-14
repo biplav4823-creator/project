@@ -36,4 +36,3 @@
 
 ## Next Step (merge gate, per directive v18)
 Open PR on GitHub: base `main`, compare `jarvis/m-fgh-closure`; wait for green CI; merge with "Create a merge commit". Do not merge locally; do not delete branches.
-
