@@ -11,9 +11,10 @@ getenv/environ call), are OS-populated, and are intentionally not .env
 configuration.
 """
 
+import importlib.util
 import re
 import subprocess
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ENV_EXAMPLE = ROOT / ".env.example"
@@ -35,15 +36,14 @@ PATH_RE = re.compile(
     re.VERBOSE,
 )
 PLACEHOLDER_OK = ("change-me", "placeholder", "localhost", "example")
-TEXT_SUFFIXES = {".py", ".md", ".yml", ".yaml", ".txt", ".toml", ".ini", ".cfg", ".ps1", ".bat", ".cmd"}
-TEXT_NAMES = {".editorconfig", ".gitattributes", "ruff.toml", "mypy.ini", ".coveragerc", ".gitignore"}
-
-
-def is_textish(path):
-    name = PurePosixPath(path.replace("\\", "/")).name
-    if name in TEXT_NAMES:
-        return True
-    return PurePosixPath(name).suffix.lower() in TEXT_SUFFIXES
+_ENCODING_SPEC = importlib.util.spec_from_file_location(
+    "check_text_encoding", ROOT / "scripts" / "check_text_encoding.py"
+)
+_encoding = importlib.util.module_from_spec(_ENCODING_SPEC)
+_ENCODING_SPEC.loader.exec_module(_encoding)
+TEXT_SUFFIXES = _encoding.TEXT_SUFFIXES
+TEXT_NAMES = _encoding.TEXT_NAMES
+is_textish = _encoding.is_textish
 
 
 def tracked_files():
