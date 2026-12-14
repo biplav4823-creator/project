@@ -1,4 +1,4 @@
-﻿import ast
+import ast
 import math
 from typing import Any
 from capabilities.capability import Capability

@@ -1,4 +1,4 @@
-﻿import ast
+import ast
 import re
 
 from core.state import JobState, StepState

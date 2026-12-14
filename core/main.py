@@ -1,4 +1,4 @@
-﻿from .agent import Agent
+from .agent import Agent
 from .skill import Skill, SkillSpec
 
 from tools.mathematics import (

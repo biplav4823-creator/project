@@ -1,0 +1,9 @@
+[run]
+source = core, tools, capabilities
+omit =
+    tests/*
+    verify_*.py
+    */mutations/*
+
+[report]
+show_missing = False
