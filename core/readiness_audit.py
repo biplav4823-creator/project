@@ -150,6 +150,7 @@ def audit_provider_live() -> None:
             capture_output=True,
             text=True,
             timeout=90,
+            check=False,
         )
     except Exception as exc:
         rec(area, "provider diagnostics", "FAIL", type(exc).__name__)
@@ -403,7 +404,12 @@ def audit_modules() -> None:
 # ------------------------------------------------------------------- repo hygiene
 def _git(*args: str) -> str:
     return subprocess.run(
-        ["git", *args], cwd=ROOT, capture_output=True, text=True, timeout=60
+        ["git", *args],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
     ).stdout
 
 

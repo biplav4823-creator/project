@@ -100,6 +100,7 @@ def test_files_junction_escape_denied(tmp_path, monkeypatch):
             ["cmd", "/c", "mklink", "/J", str(junc), str(outside)],
             capture_output=True,
             text=True,
+            check=False,
         )
         if proc.returncode != 0:
             pytest.skip(f"BLOCKED by OS: mklink /J failed: {proc.stderr.strip()}")
@@ -195,6 +196,7 @@ def test_artifact_store_containment_against_junction(tmp_path):
             ["cmd", "/c", "mklink", "/J", str(prefix_dir), str(outside)],
             capture_output=True,
             text=True,
+            check=False,
         )
         if proc.returncode != 0:
             pytest.skip(f"BLOCKED by OS: mklink /J failed: {proc.stderr.strip()}")

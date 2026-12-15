@@ -20,7 +20,7 @@ def job_inspect(state):
 
 def plan_validate(steps):
     if not isinstance(steps, list):
-        raise ValueError("steps must be a list.")
+        raise TypeError("steps must be a list.")
     ids = [step.get("id") for step in steps if isinstance(step, dict)]
     if len(ids) != len(steps):
         raise ValueError("Every step must be a dictionary.")
@@ -47,7 +47,7 @@ def plan_validate(steps):
 
 def dependency_inspect(steps):
     if not isinstance(steps, list):
-        raise ValueError("steps must be a list.")
+        raise TypeError("steps must be a list.")
     dependencies = {}
     dependents = {step.get("id"): [] for step in steps}
     for step in steps:
@@ -85,7 +85,7 @@ def retry_policy(attempts=0, max_attempts=3, error=None):
 
 def execution_summary(results):
     if not isinstance(results, list):
-        raise ValueError("results must be a list.")
+        raise TypeError("results must be a list.")
     completed = 0
     failed = 0
     for item in results:

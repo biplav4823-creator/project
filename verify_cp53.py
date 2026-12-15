@@ -29,10 +29,11 @@ class ProfileTests(unittest.TestCase):
             {"quiet_hours": [1, 30]},
             {"interrupt_on": ["nope"]},
             {"extra": 1},
-            "str",
         ):
             with self.assertRaises(ValueError, msg=str(bad)):
                 OwnerProfile.from_dict(bad)
+        with self.assertRaises(TypeError, msg="str"):
+            OwnerProfile.from_dict("str")
 
     def test_load_from_file(self):
         with tempfile.TemporaryDirectory() as d:

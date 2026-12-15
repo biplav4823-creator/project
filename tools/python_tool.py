@@ -164,6 +164,7 @@ def _kill_process_tree(pid: int) -> None:
                 ["taskkill", "/T", "/F", "/PID", str(pid)],
                 capture_output=True,
                 timeout=10,
+                check=False,
             )
         else:
             pgid = os.getpgid(pid)

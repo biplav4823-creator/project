@@ -37,7 +37,7 @@ class OwnerProfile:
     @staticmethod
     def from_dict(data: dict[str, Any]) -> OwnerProfile:
         if not isinstance(data, dict):
-            raise ValueError("profile must be an object")
+            raise TypeError("profile must be an object")
         unknown = set(data) - {
             "budget_cap_usd",
             "approval_at_or_above",

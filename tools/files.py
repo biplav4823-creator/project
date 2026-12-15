@@ -158,7 +158,7 @@ def write_file(arguments: dict) -> Any:
     path, roots = _resolve_contained(arguments["path"])
     content = arguments.get("content", "")
     if not isinstance(content, str):
-        raise ValueError("content must be a string")
+        raise TypeError("content must be a string")
     encoded_len = len(content.encode("utf-8"))
     if encoded_len > MAX_FILE_BYTES:
         raise ValueError("Content exceeds maximum allowed file size")
@@ -184,7 +184,7 @@ def append_file(arguments: dict) -> Any:
     path, roots = _resolve_contained(arguments["path"])
     content = arguments.get("content", "")
     if not isinstance(content, str):
-        raise ValueError("content must be a string")
+        raise TypeError("content must be a string")
     existing = path.stat().st_size if path.exists() else 0
     if existing + len(content.encode("utf-8")) > MAX_FILE_BYTES:
         raise ValueError("Resulting file exceeds maximum allowed size")

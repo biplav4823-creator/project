@@ -42,6 +42,7 @@ for target, name, old, new in MUTATIONS:
             cwd=ROOT,
             capture_output=True,
             text=True,
+            check=False,
         )
         status = "KILLED" if res.returncode != 0 else "SURVIVED"
         print(f"[{status}] {name} (rc={res.returncode})")

@@ -127,6 +127,7 @@ def run_cmd(arguments: dict) -> Any:
             text=True,
             timeout=timeout,
             shell=False,
+            check=False,
             env={**os.environ, **_CHILD_ENV} if _CHILD_ENV else None,
         )
         return {
