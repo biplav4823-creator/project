@@ -1,19 +1,14 @@
 """G2a P0 tests: error redaction, atomic state+events, leases/fencing, idempotency-key forwarding."""
 
-import inspect
 import json
 import os
-import sqlite3
 import tempfile
 import unittest
 
 from core.agent import Agent
-from core.executor import Executor
-from core.orchestrator import Orchestrator
 from core.state_store import StateStore
 from core.tool import Tool, ToolSpec
 from core.tool_runtime import ToolRuntime
-
 
 CANARY_SECRET = "sk-CANARYSECRET9876543210"
 

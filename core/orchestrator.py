@@ -2,27 +2,26 @@ import ast
 import inspect
 import re
 import uuid
-from datetime import datetime, timezone
-from dataclasses import asdict
+from datetime import UTC, datetime
 
-from core.state import JobState, StepState, ExecutionRecord
-from core.guardrail import Guardrail
 from core.approval import ApprovalGate
-from core.interrupt import InterruptEngine
-from core.recovery import Recovery, RecoveryDecision
-from core.state_store import StateStore
-from core.context import Context
-from core.tool_runtime import ToolRuntime
-from core.errors import CapabilityNotDeclaredError, classify
-from core.vault import SecretBroker
-from core.owner import OwnerPolicy
-from core.memory import MemoryStore
-from core.scheduler import Scheduler
 from core.artifacts import ArtifactStore
+from core.context import Context
 from core.delegation import Budget
-from core.skill_manifest import SkillRegistry, McpAllowlist
-from core.dag import validate as validate_dag, run_dag
-from .llm import set_job_id, reset_job_id
+from core.errors import CapabilityNotDeclaredError, classify
+from core.guardrail import Guardrail
+from core.interrupt import InterruptEngine
+from core.memory import MemoryStore
+from core.owner import OwnerPolicy
+from core.recovery import Recovery, RecoveryDecision
+from core.scheduler import Scheduler
+from core.skill_manifest import McpAllowlist, SkillRegistry
+from core.state import ExecutionRecord, JobState, StepState
+from core.state_store import StateStore
+from core.tool_runtime import ToolRuntime
+from core.vault import SecretBroker
+
+from .llm import reset_job_id, set_job_id
 
 
 class Orchestrator:
@@ -154,7 +153,7 @@ class Orchestrator:
                 r"\b(the\s+)?(previous|prior|last)\s+(result|answer|value)\b",
                 latest_text,
                 resolved,
-                flags=re.I,
+                flags=re.IGNORECASE,
             )
 
             resolved = re.sub(
@@ -162,7 +161,7 @@ class Orchestrator:
                 latest_text,
                 resolved,
                 count=1,
-                flags=re.I,
+                flags=re.IGNORECASE,
             )
 
         return resolved
@@ -245,13 +244,13 @@ class Orchestrator:
                 if re.match(
                     pattern,
                     expression,
-                    flags=re.I,
+                    flags=re.IGNORECASE,
                 ):
                     expression = re.sub(
                         pattern,
                         replacement_expr,
                         expression,
-                        flags=re.I,
+                        flags=re.IGNORECASE,
                     )
                     break
 
@@ -263,7 +262,7 @@ class Orchestrator:
                 r"^\s*of\s+",
                 "",
                 expression,
-                flags=re.I,
+                flags=re.IGNORECASE,
             )
 
             variable = None
@@ -271,7 +270,7 @@ class Orchestrator:
             match = re.search(
                 r"\s+(?:with\s+respect\s+to|wrt)\s+([A-Za-z_]\w*)\s*$",
                 expression,
-                flags=re.I,
+                flags=re.IGNORECASE,
             )
 
             if match:
@@ -290,7 +289,7 @@ class Orchestrator:
                 r"^\s*(?:the\s+)?equation\s+",
                 "",
                 expression,
-                flags=re.I,
+                flags=re.IGNORECASE,
             )
 
             variable = None
@@ -298,7 +297,7 @@ class Orchestrator:
             match = re.search(
                 r"\s+(?:for|with\s+respect\s+to|wrt)\s+([A-Za-z_]\w*)\s*$",
                 expression,
-                flags=re.I,
+                flags=re.IGNORECASE,
             )
 
             if match:
@@ -317,7 +316,7 @@ class Orchestrator:
                 r"^\s*(?:the\s+)?system\s+",
                 "",
                 expression,
-                flags=re.I,
+                flags=re.IGNORECASE,
             )
 
             equations = [
@@ -325,7 +324,7 @@ class Orchestrator:
                 for part in re.split(
                     r"\s+and\s+|,\s*",
                     equations_text,
-                    flags=re.I,
+                    flags=re.IGNORECASE,
                 )
                 if part.strip()
             ]
@@ -1014,7 +1013,7 @@ class Orchestrator:
             attempt=execution_attempt,
             idempotency_key=idempotency_key,
             status="RUNNING",
-            started_at=datetime.now(timezone.utc).isoformat(),
+            started_at=datetime.now(UTC).isoformat(),
         )
         state.executions.append(execution)
         self._persist_state(state)
@@ -1086,7 +1085,7 @@ class Orchestrator:
                 "failed": "execution_failed",
             }
             execution.status = status_by_outcome[info.outcome]
-            execution.completed_at = datetime.now(timezone.utc).isoformat()
+            execution.completed_at = datetime.now(UTC).isoformat()
             execution.result = result
             self._persist_state(state)
             self._record_event(
@@ -1106,7 +1105,7 @@ class Orchestrator:
 
         # A returned invocation is successful independently of later checks.
         execution.status = "SUCCEEDED"
-        execution.completed_at = datetime.now(timezone.utc).isoformat()
+        execution.completed_at = datetime.now(UTC).isoformat()
         execution.result = result
         self._persist_state(state)
         self._record_event(

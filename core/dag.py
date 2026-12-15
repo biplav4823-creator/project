@@ -7,22 +7,23 @@ skipped. Only exception TYPES are reported (no raw messages).
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
-from typing import Any, Callable, Dict, List, Tuple
+from typing import Any
 
 from core.skill_manifest import find_cycle
 
-Task = Tuple[Callable[[Dict[str, Any]], Any], List[str]]
+Task = tuple[Callable[[dict[str, Any]], Any], list[str]]
 
 
 class DagError(ValueError):
     pass
 
 
-def validate(tasks: Dict[str, Task]) -> None:
+def validate(tasks: dict[str, Task]) -> None:
     if not isinstance(tasks, dict) or not tasks:
         raise DagError("tasks must be a non-empty mapping")
-    graph: Dict[str, List[str]] = {}
+    graph: dict[str, list[str]] = {}
     for name, spec in tasks.items():
         if not isinstance(name, str) or not name:
             raise DagError("task names must be non-empty strings")
@@ -45,15 +46,15 @@ def validate(tasks: Dict[str, Task]) -> None:
 
 
 def run_dag(
-    tasks: Dict[str, Task], max_workers: int = 4, fail_fast: bool = False
-) -> Dict[str, Dict[str, Any]]:
+    tasks: dict[str, Task], max_workers: int = 4, fail_fast: bool = False
+) -> dict[str, dict[str, Any]]:
     validate(tasks)
     if not isinstance(max_workers, int) or max_workers < 1:
         raise DagError("max_workers must be >= 1")
 
-    results: Dict[str, Dict[str, Any]] = {}
+    results: dict[str, dict[str, Any]] = {}
     pending = set(tasks)
-    running: Dict[Any, str] = {}
+    running: dict[Any, str] = {}
     stop = False
 
     def settle_skips() -> None:

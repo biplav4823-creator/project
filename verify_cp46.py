@@ -171,6 +171,7 @@ class CP46ReconcileTests(unittest.TestCase):
 
     def test_malformed_state_rows_are_skipped(self):
         import tempfile
+
         from core.state_store import StateStore
 
         with tempfile.TemporaryDirectory() as directory:

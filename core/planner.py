@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 import re
 
 
@@ -19,7 +20,7 @@ class Planner:
         parts = re.split(
             r"\s+(?:and then|then|after that|followed by)\s+",
             user_input.strip(),
-            flags=re.I,
+            flags=re.IGNORECASE,
         )
         return [p.strip() for p in parts if p.strip()]
 

@@ -1,9 +1,9 @@
-import asyncio
 from typing import Any
+
 from capabilities.capability import Capability
 from capabilities.registry import CapabilityRegistry
-from core.llm_diagnostics import probe_ollama, probe_omniroute, diagnose_providers
 from core.config import OLLAMA_URL, OMNIROUTE_BASE_URL
+from core.llm_diagnostics import diagnose_providers, probe_ollama, probe_omniroute
 
 
 def provider_health(arguments: dict) -> Any:

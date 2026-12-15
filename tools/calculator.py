@@ -1,10 +1,9 @@
 import ast
 import math
 from typing import Any
+
 from capabilities.capability import Capability
 from capabilities.registry import CapabilityRegistry
-from core.errors import classify
-
 
 # Resource limits
 MAX_INPUT_LENGTH = 10000
@@ -94,7 +93,7 @@ class _ExponentChecker(ast.NodeVisitor):
                     exp_val, (int, float)
                 ):
                     if abs(base_val) > 1000 and abs(exp_val) > 100:
-                        raise ValueError(f"Base and exponent too large")
+                        raise ValueError("Base and exponent too large")
         self.generic_visit(node)
 
 

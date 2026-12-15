@@ -1,9 +1,9 @@
 import sympy as sp
 from sympy.parsing.sympy_parser import (
-    parse_expr,
-    standard_transformations,
     convert_xor,
     implicit_multiplication_application,
+    parse_expr,
+    standard_transformations,
 )
 
 TRANSFORMATIONS = standard_transformations + (

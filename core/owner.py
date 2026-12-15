@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import dataclass, field
-from typing import Any, Dict, FrozenSet, Optional, Tuple
+from dataclasses import dataclass
+from typing import Any
 
 RISK_ORDER = {"low": 0, "medium": 1, "high": 2, "critical": 3}
 INTERRUPTS = frozenset(
@@ -29,13 +29,13 @@ INTERRUPTS = frozenset(
 class OwnerProfile:
     budget_cap_usd: float = 0.0
     approval_at_or_above: str = "medium"
-    allowed_dirs: Tuple[str, ...] = ()
-    blocked_actions: FrozenSet[str] = frozenset()
-    quiet_hours: Optional[Tuple[int, int]] = None
-    interrupt_on: FrozenSet[str] = INTERRUPTS
+    allowed_dirs: tuple[str, ...] = ()
+    blocked_actions: frozenset[str] = frozenset()
+    quiet_hours: tuple[int, int] | None = None
+    interrupt_on: frozenset[str] = INTERRUPTS
 
     @staticmethod
-    def from_dict(data: Dict[str, Any]) -> "OwnerProfile":
+    def from_dict(data: dict[str, Any]) -> OwnerProfile:
         if not isinstance(data, dict):
             raise ValueError("profile must be an object")
         unknown = set(data) - {
@@ -86,11 +86,11 @@ class OwnerProfile:
         )
 
     @staticmethod
-    def load(path: str) -> "OwnerProfile":
+    def load(path: str) -> OwnerProfile:
         with open(path, "r", encoding="utf-8") as handle:
             return OwnerProfile.from_dict(json.load(handle))
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "budget_cap_usd": self.budget_cap_usd,
             "approval_at_or_above": self.approval_at_or_above,
@@ -108,7 +108,7 @@ class Decision:
     reason: str
 
 
-def _inside(path: str, roots: Tuple[str, ...]) -> bool:
+def _inside(path: str, roots: tuple[str, ...]) -> bool:
     real = os.path.realpath(path)
     for root in roots:
         base = os.path.realpath(root)
@@ -129,8 +129,8 @@ class OwnerPolicy:
 
     def decide(
         self,
-        action: Dict[str, Any],
-        hour: Optional[int] = None,
+        action: dict[str, Any],
+        hour: int | None = None,
         spent_usd: float = 0.0,
     ) -> Decision:
         p = self.profile

@@ -9,8 +9,10 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
-from datetime import datetime, timezone
-from typing import Any, Dict, Iterable, List, Optional
+from collections.abc import Iterable
+from datetime import UTC, datetime
+from typing import Any
+
 from core.redact import redact
 
 NAMESPACE_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,63}$")
@@ -69,7 +71,7 @@ class MemoryStore:
         namespace: str = "default",
         source: str = "user",
         tags: Iterable[str] = (),
-        job_id: Optional[str] = None,
+        job_id: str | None = None,
     ) -> int:
         namespace = self._ns(namespace)
         if not isinstance(text, str) or not text.strip():
@@ -91,7 +93,7 @@ class MemoryStore:
                 clean_source,
                 json.dumps(clean_tags),
                 clean_job,
-                datetime.now(timezone.utc).isoformat(),
+                datetime.now(UTC).isoformat(),
             ),
         )
         self._db.commit()
@@ -99,7 +101,7 @@ class MemoryStore:
 
     def search(
         self, query: str, namespace: str = "default", limit: int = 5
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         namespace = self._ns(namespace)
         limit = max(1, min(int(limit), 50))
         words = [w.lower() for w in _WORD.findall(query or "")][:20]
@@ -128,7 +130,7 @@ class MemoryStore:
         return [self._row(r, score=float(s)) for s, r in scored[:limit]]
 
     @staticmethod
-    def _row(row: sqlite3.Row, score: float) -> Dict[str, Any]:
+    def _row(row: sqlite3.Row, score: float) -> dict[str, Any]:
         return {
             "id": row["id"],
             "namespace": row["namespace"],
@@ -140,7 +142,7 @@ class MemoryStore:
             "score": round(score, 6),
         }
 
-    def get(self, memory_id: int) -> Optional[Dict[str, Any]]:
+    def get(self, memory_id: int) -> dict[str, Any] | None:
         row = self._db.execute(
             "SELECT * FROM mem WHERE id = ?", (int(memory_id),)
         ).fetchone()
@@ -158,7 +160,7 @@ class MemoryStore:
         self._db.commit()
         return cur.rowcount
 
-    def count(self, namespace: Optional[str] = None) -> int:
+    def count(self, namespace: str | None = None) -> int:
         if namespace is None:
             return self._db.execute("SELECT COUNT(*) FROM mem").fetchone()[0]
         return self._db.execute(

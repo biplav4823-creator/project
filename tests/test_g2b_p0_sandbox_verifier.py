@@ -1,12 +1,9 @@
 """G2b-P0 tests: python_tool subprocess sandbox, semantic Verifier, post_execution interrupts."""
 
 import os
-import tempfile
 import unittest
 
-from core.agent import Agent
 from core.interrupt import InterruptEngine
-from core.state_store import StateStore
 from core.verifier import Verifier
 from tools.python_tool import run_python
 

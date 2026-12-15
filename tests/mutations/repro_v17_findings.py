@@ -43,7 +43,7 @@ except Exception as e:
 # ---------- V17-V3: Error payload leak ----------
 print("\n=== V17-V3: Error payload leak ===")
 try:
-    import core.llm as llm
+    from core import llm
 
     captured = []
     llm.set_model_event_callback(lambda payload: captured.append(payload))

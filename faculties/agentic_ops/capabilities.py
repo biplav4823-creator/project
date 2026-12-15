@@ -1,6 +1,3 @@
-from typing import Any
-
-
 def job_inspect(state):
     if state is None:
         raise ValueError("state is required.")

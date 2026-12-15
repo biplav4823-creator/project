@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import hashlib
 import re
-from typing import Any, Callable, Dict, List, Optional
+from collections.abc import Callable
+from typing import Any
 
 NAME_RE = re.compile(r"^[a-z][a-z0-9_-]{1,63}$")
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
@@ -30,15 +31,15 @@ PROVENANCE_FIELDS = {"source", "author", "sha256"}
 
 
 class ManifestError(ValueError):
-    def __init__(self, errors: List[str]):
+    def __init__(self, errors: list[str]):
         self.errors = list(errors)
         super().__init__("; ".join(self.errors))
 
 
 def validate_manifest(
-    manifest: Any, allowed_permissions: Optional[set] = None
-) -> List[str]:
-    errors: List[str] = []
+    manifest: Any, allowed_permissions: set | None = None
+) -> list[str]:
+    errors: list[str] = []
     if not isinstance(manifest, dict):
         return ["manifest must be an object"]
     for extra in sorted(set(manifest) - FIELDS):
@@ -96,13 +97,13 @@ def validate_manifest(
     return errors
 
 
-def find_cycle(graph: Dict[str, List[str]]) -> Optional[List[str]]:
+def find_cycle(graph: dict[str, list[str]]) -> list[str] | None:
     """Return one dependency cycle as a list of names, or None."""
     WHITE, GREY, BLACK = 0, 1, 2
     color = {n: WHITE for n in graph}
-    stack: List[str] = []
+    stack: list[str] = []
 
-    def visit(node: str) -> Optional[List[str]]:
+    def visit(node: str) -> list[str] | None:
         color[node] = GREY
         stack.append(node)
         for dep in graph.get(node, []):
@@ -127,13 +128,11 @@ def find_cycle(graph: Dict[str, List[str]]) -> Optional[List[str]]:
 
 
 class SkillRegistry:
-    def __init__(self, allowed_permissions: Optional[set] = None):
+    def __init__(self, allowed_permissions: set | None = None):
         self._allowed = allowed_permissions
-        self._skills: Dict[str, Dict[str, Any]] = {}
+        self._skills: dict[str, dict[str, Any]] = {}
 
-    def register(
-        self, manifest: Dict[str, Any], payload: Optional[bytes] = None
-    ) -> None:
+    def register(self, manifest: dict[str, Any], payload: bytes | None = None) -> None:
         errors = validate_manifest(manifest, self._allowed)
         if errors:
             raise ManifestError(errors)
@@ -156,7 +155,7 @@ class SkillRegistry:
             raise ManifestError(["dependency cycle: " + " -> ".join(cycle)])
         self._skills[name] = {"manifest": dict(manifest), "enabled": True}
 
-    def _dependents(self, name: str, enabled_only: bool) -> List[str]:
+    def _dependents(self, name: str, enabled_only: bool) -> list[str]:
         return sorted(
             n
             for n, s in self._skills.items()
@@ -164,7 +163,7 @@ class SkillRegistry:
             and (s["enabled"] or not enabled_only)
         )
 
-    def _get(self, name: str) -> Dict[str, Any]:
+    def _get(self, name: str) -> dict[str, Any]:
         if name not in self._skills:
             raise ManifestError([f"unknown skill: {name}"])
         return self._skills[name]
@@ -197,7 +196,7 @@ class SkillRegistry:
     def is_enabled(self, name: str) -> bool:
         return name in self._skills and self._skills[name]["enabled"]
 
-    def names(self) -> List[str]:
+    def names(self) -> list[str]:
         return sorted(self._skills)
 
 
@@ -214,30 +213,28 @@ class McpError(RuntimeError):
 class McpAllowlist:
     """Allowlisted MCP invocation through an injected transport."""
 
-    def __init__(self, transport: Callable[[str, str, Dict[str, Any]], Any]):
+    def __init__(self, transport: Callable[[str, str, dict[str, Any]], Any]):
         self._transport = transport
-        self._allowed: Dict[str, Dict[str, Dict[str, type]]] = {}
-        self.audit: List[Dict[str, Any]] = []
+        self._allowed: dict[str, dict[str, dict[str, type]]] = {}
+        self.audit: list[dict[str, Any]] = []
 
     def allow(
-        self, server: str, tool: str, schema: Optional[Dict[str, type]] = None
+        self, server: str, tool: str, schema: dict[str, type] | None = None
     ) -> None:
         if not (IDENT_RE.match(server) and IDENT_RE.match(tool)):
             raise ValueError("invalid server or tool identifier")
         self._allowed.setdefault(server, {})[tool] = dict(schema or {})
 
-    def revoke(self, server: str, tool: Optional[str] = None) -> None:
+    def revoke(self, server: str, tool: str | None = None) -> None:
         if tool is None:
             self._allowed.pop(server, None)
         else:
             self._allowed.get(server, {}).pop(tool, None)
 
-    def discover(self, server: str) -> List[str]:
+    def discover(self, server: str) -> list[str]:
         return sorted(self._allowed.get(server, {}))
 
-    def invoke(
-        self, server: str, tool: str, args: Optional[Dict[str, Any]] = None
-    ) -> Any:
+    def invoke(self, server: str, tool: str, args: dict[str, Any] | None = None) -> Any:
         args = args or {}
         schema = self._allowed.get(server, {}).get(tool)
         if schema is None:
@@ -259,7 +256,7 @@ class McpAllowlist:
         self._log(server, tool, args, "ok")
         return result
 
-    def _log(self, server: str, tool: str, args: Dict[str, Any], outcome: str) -> None:
+    def _log(self, server: str, tool: str, args: dict[str, Any], outcome: str) -> None:
         self.audit.append(
             {
                 "server": server,

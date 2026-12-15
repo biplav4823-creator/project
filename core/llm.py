@@ -1,19 +1,23 @@
-import os
-import requests
-import time
 import contextvars
-from typing import Any, Callable, Optional
+import os
+import time
+from collections.abc import Callable
+from typing import Any
+
+import requests
+
 from core.redact import redact, redact_error_payload, redact_value, safe_error_message
+
 from .config import (
-    OLLAMA_URL,
+    LLM_PROVIDER,
     OLLAMA_MODEL,
+    OLLAMA_URL,
     OMNIROUTE_BASE_URL,
     OMNIROUTE_MODEL,
-    LLM_PROVIDER,
 )
 
 # Optional callback for model-call event emission
-_model_event_callback: Optional[Callable[[dict], None]] = None
+_model_event_callback: Callable[[dict], None] | None = None
 
 # Context variable for current job_id
 _current_job_id: contextvars.ContextVar[str] = contextvars.ContextVar(
@@ -24,7 +28,7 @@ _current_job_id: contextvars.ContextVar[str] = contextvars.ContextVar(
 MAX_RESPONSE_BYTES = 10 * 1024 * 1024
 
 
-def set_model_event_callback(callback: Optional[Callable[[dict], None]]) -> None:
+def set_model_event_callback(callback: Callable[[dict], None] | None) -> None:
     """Set a callback to receive model-call events for observability."""
     global _model_event_callback
     _model_event_callback = callback

@@ -3,7 +3,7 @@ import os
 import sqlite3
 import time
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 
@@ -156,7 +156,7 @@ class StateStore:
                     raise ValueError("event_type must be a non-empty string")
                 step_id = event.get("step_id")
                 payload_json = json.dumps(event.get("payload") or {}, default=str)
-                timestamp = datetime.now(timezone.utc).isoformat()
+                timestamp = datetime.now(UTC).isoformat()
                 cursor = connection.execute(
                     "INSERT INTO execution_events "
                     "(job_id, event_type, step_id, timestamp, payload_json) "
@@ -232,7 +232,7 @@ class StateStore:
         step_id: int | None = None,
         payload: dict[str, Any] | None = None,
     ):
-        timestamp = datetime.now(timezone.utc).isoformat()
+        timestamp = datetime.now(UTC).isoformat()
         payload_json = json.dumps(payload or {}, default=str)
 
         with self._connection() as connection:

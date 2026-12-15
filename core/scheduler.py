@@ -12,7 +12,8 @@ import re
 import sqlite3
 import threading
 import time
-from typing import Any, Callable, Dict, List, Optional
+from collections.abc import Callable
+from typing import Any
 
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$")
 MAX_CONSECUTIVE_FAILURES = 3
@@ -45,9 +46,9 @@ class Scheduler:
         self,
         name: str,
         interval_seconds: int,
-        payload: Optional[Dict[str, Any]] = None,
-        max_runs: Optional[int] = None,
-        start_at: Optional[float] = None,
+        payload: dict[str, Any] | None = None,
+        max_runs: int | None = None,
+        start_at: float | None = None,
     ) -> int:
         if not isinstance(name, str) or not NAME_RE.match(name):
             raise ValueError("invalid name")
@@ -79,7 +80,7 @@ class Scheduler:
             self._db.commit()
         return int(cur.lastrowid)
 
-    def due(self, now: Optional[float] = None) -> List[Dict[str, Any]]:
+    def due(self, now: float | None = None) -> list[dict[str, Any]]:
         now = self._clock() if now is None else now
         with self._lock:
             rows = self._db.execute(
@@ -89,7 +90,7 @@ class Scheduler:
         return [self._row(r) for r in rows]
 
     def run_due(
-        self, handler: Callable[[Dict[str, Any]], Any], now: Optional[float] = None
+        self, handler: Callable[[dict[str, Any]], Any], now: float | None = None
     ):
         now = self._clock() if now is None else now
         summary = {"ran": 0, "failed": 0, "disabled": []}
@@ -144,7 +145,7 @@ class Scheduler:
             self._db.commit()
             return cur.rowcount > 0
 
-    def get(self, name: str) -> Optional[Dict[str, Any]]:
+    def get(self, name: str) -> dict[str, Any] | None:
         with self._lock:
             row = self._db.execute(
                 "SELECT * FROM schedule WHERE name=?", (name,)
@@ -152,7 +153,7 @@ class Scheduler:
         return self._row(row) if row else None
 
     @staticmethod
-    def _row(row: sqlite3.Row) -> Dict[str, Any]:
+    def _row(row: sqlite3.Row) -> dict[str, Any]:
         data = dict(row)
         data["payload"] = json.loads(data["payload"])
         data["enabled"] = bool(data["enabled"])

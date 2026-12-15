@@ -2,7 +2,8 @@ import unittest
 from unittest.mock import Mock, patch
 
 import requests
-import core.llm as llm
+
+from core import llm
 
 
 class CP35GatewayDiagnosticsTests(unittest.TestCase):
@@ -39,9 +40,9 @@ class CP35GatewayDiagnosticsTests(unittest.TestCase):
                 "get",
                 side_effect=requests.ConnectionError("connection refused"),
             ),
+            self.assertRaises(RuntimeError) as caught,
         ):
-            with self.assertRaises(RuntimeError) as caught:
-                llm.list_omniroute_models()
+            llm.list_omniroute_models()
 
         message = str(caught.exception)
         self.assertIn("cannot connect", message)
@@ -57,9 +58,9 @@ class CP35GatewayDiagnosticsTests(unittest.TestCase):
                 "get",
                 side_effect=requests.Timeout("private response details"),
             ),
+            self.assertRaisesRegex(RuntimeError, "timed out"),
         ):
-            with self.assertRaisesRegex(RuntimeError, "timed out"):
-                llm.list_omniroute_models()
+            llm.list_omniroute_models()
 
     def test_http_failure_reports_status_not_response_body(self):
         response = Mock()
@@ -106,11 +107,11 @@ class CP35GatewayDiagnosticsTests(unittest.TestCase):
                 "post",
                 side_effect=requests.ConnectionError("connection refused"),
             ),
-        ):
-            with self.assertRaisesRegex(
+            self.assertRaisesRegex(
                 RuntimeError, "chat completion failed: cannot connect"
-            ):
-                llm._ask_omniroute([{"role": "user", "content": "hello"}], "test-model")
+            ),
+        ):
+            llm._ask_omniroute([{"role": "user", "content": "hello"}], "test-model")
 
     def test_fallback_reports_both_failure_reasons(self):
         with (
@@ -125,9 +126,9 @@ class CP35GatewayDiagnosticsTests(unittest.TestCase):
                 "_ask_ollama",
                 side_effect=requests.ConnectionError("local connection refused"),
             ),
+            self.assertRaises(RuntimeError) as caught,
         ):
-            with self.assertRaises(RuntimeError) as caught:
-                llm.ask_messages([{"role": "user", "content": "hello"}])
+            llm.ask_messages([{"role": "user", "content": "hello"}])
 
         message = str(caught.exception)
         self.assertIn("gateway cannot connect", message)

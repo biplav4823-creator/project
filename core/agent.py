@@ -1,27 +1,26 @@
-import re
 import json
 import os
+import re
 from typing import Any
 
-from .llm import ask_ollama
-from .router import Router
-from .executor import Executor
-from .verifier import Verifier
-from .explainer import Explainer
-from .planner import Planner
-from .orchestrator import Orchestrator
-from .state_store import StateStore
-from tools.registry import ToolRegistry, Tool
 from capabilities.capability import Capability
 from capabilities.registry import CapabilityRegistry
-from core.vault import SecretBroker
-from core.owner import OwnerPolicy, OwnerProfile
-from core.memory import MemoryStore
-from core.scheduler import Scheduler
 from core.artifacts import ArtifactStore
-from core.delegation import Delegator, Budget
-from core.skill_scanner import scan_tree, verdict
-from core.skill_manifest import SkillRegistry, McpAllowlist, validate_manifest
+from core.delegation import Budget
+from core.memory import MemoryStore
+from core.owner import OwnerPolicy, OwnerProfile
+from core.scheduler import Scheduler
+from core.skill_manifest import McpAllowlist, SkillRegistry
+from core.vault import SecretBroker
+from tools.registry import Tool, ToolRegistry
+
+from .executor import Executor
+from .explainer import Explainer
+from .llm import ask_ollama
+from .orchestrator import Orchestrator
+from .planner import Planner
+from .router import Router
+from .verifier import Verifier
 
 
 class Agent:
@@ -207,17 +206,15 @@ class Agent:
 
         from tools.mathematics import (
             calculate,
-            derivative,
-            nth_derivative,
-            integral,
             definite_integral,
-            limit,
-            series,
-            solve_equation,
-            factor,
+            derivative,
             expand,
-            simplify,
+            factor,
+            integral,
+            limit,
             numerical,
+            simplify,
+            solve_equation,
         )
 
         original = text.strip()

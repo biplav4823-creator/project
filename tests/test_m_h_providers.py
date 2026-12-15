@@ -12,15 +12,15 @@ from unittest import mock
 import pytest
 import requests
 
-import core.llm as llm
 import core.llm_diagnostics as diag
+from core import llm
+from tools import provider_tool
 from tools.provider_tool import (
-    provider_health,
     ollama_health,
-    omniroute_health,
     ollama_models,
+    omniroute_health,
+    provider_health,
 )
-import tools.provider_tool as provider_tool
 
 PLANTED_SECRET = "sk-" + "M_H_PLANTED_" + "9876543210"
 
@@ -186,16 +186,18 @@ class TestLlmCoreMocked:
             _assert_no_secret(json.dumps(event["payload"]))
 
     def test_ask_ollama_secret_bearing_exception_no_leak(self):
-        with mock.patch.object(
-            llm.requests,
-            "post",
-            side_effect=requests.ConnectionError(
-                PLANTED_SECRET + " connection refused"
+        with (
+            mock.patch.object(
+                llm.requests,
+                "post",
+                side_effect=requests.ConnectionError(
+                    PLANTED_SECRET + " connection refused"
+                ),
             ),
+            _capture_model_events() as captured,
+            pytest.raises(Exception) as excinfo,
         ):
-            with _capture_model_events() as captured:
-                with pytest.raises(Exception) as excinfo:
-                    llm._ask_ollama([{"role": "user", "content": "hi"}])
+            llm._ask_ollama([{"role": "user", "content": "hi"}])
         assert PLANTED_SECRET not in str(excinfo.value)
         for event in captured:
             _assert_no_secret(json.dumps(event["payload"]))
@@ -244,15 +246,17 @@ class TestLlmCoreMocked:
                 llm._ask_omniroute([{"role": "user", "content": "hi"}], "m")
         assert_chain_clean(excinfo.value)
 
-        with mock.patch.object(
-            llm.requests,
-            "post",
-            side_effect=requests.ConnectionError(
-                PLANTED_SECRET + " connection refused"
+        with (
+            mock.patch.object(
+                llm.requests,
+                "post",
+                side_effect=requests.ConnectionError(
+                    PLANTED_SECRET + " connection refused"
+                ),
             ),
+            pytest.raises(Exception) as excinfo,
         ):
-            with pytest.raises(Exception) as excinfo:
-                llm._ask_ollama([{"role": "user", "content": "hi"}])
+            llm._ask_ollama([{"role": "user", "content": "hi"}])
         assert_chain_clean(excinfo.value)
 
         with (
@@ -263,9 +267,9 @@ class TestLlmCoreMocked:
             mock.patch.object(
                 llm, "_ask_ollama", side_effect=RuntimeError(PLANTED_SECRET)
             ),
+            pytest.raises(RuntimeError) as excinfo,
         ):
-            with pytest.raises(RuntimeError) as excinfo:
-                llm.ask_messages([{"role": "user", "content": "hi"}])
+            llm.ask_messages([{"role": "user", "content": "hi"}])
         assert_chain_clean(excinfo.value)
 
     def test_ask_omniroute_success_returns_text_and_success_event(self):

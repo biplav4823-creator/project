@@ -8,12 +8,13 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import sys
 from collections import Counter
+from collections.abc import Iterable
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any
+
 from core.redact import redact_value
 
 FAILURE_EVENTS = {"execution_failed", "execution_unknown", "execution_not_started"}
@@ -25,7 +26,7 @@ def redact(value: Any, _depth: int = 0) -> Any:
     return redact_value(value, _depth=_depth, max_str=MAX_STR)
 
 
-def _parse_ts(raw: Any) -> Optional[datetime]:
+def _parse_ts(raw: Any) -> datetime | None:
     if not isinstance(raw, str):
         return None
     try:
@@ -34,7 +35,7 @@ def _parse_ts(raw: Any) -> Optional[datetime]:
         return None
 
 
-def _num(payload: Dict[str, Any], key: str) -> float:
+def _num(payload: dict[str, Any], key: str) -> float:
     value = payload.get(key)
     return (
         float(value)
@@ -43,11 +44,11 @@ def _num(payload: Dict[str, Any], key: str) -> float:
     )
 
 
-def build_trace(job_id: str, events: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
+def build_trace(job_id: str, events: Iterable[dict[str, Any]]) -> dict[str, Any]:
     events = list(events)
     by_type: Counter = Counter()
-    steps: Dict[Any, Dict[str, Any]] = {}
-    decisions: List[Dict[str, Any]] = []
+    steps: dict[Any, dict[str, Any]] = {}
+    decisions: list[dict[str, Any]] = []
     totals = {"prompt_tokens": 0.0, "completion_tokens": 0.0, "cost_usd": 0.0}
 
     for event in events:
@@ -114,7 +115,7 @@ def build_trace(job_id: str, events: Iterable[Dict[str, Any]]) -> Dict[str, Any]
     }
 
 
-def export_jsonl(trace: Dict[str, Any], path: str) -> None:
+def export_jsonl(trace: dict[str, Any], path: str) -> None:
     lines = [
         {"kind": "summary", **{k: v for k, v in trace.items() if k != "decisions"}}
     ]

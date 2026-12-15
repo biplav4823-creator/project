@@ -6,10 +6,9 @@ import requests
 
 from .config import (
     LLM_PROVIDER,
-    OMNIROUTE_BASE_URL,
     OLLAMA_URL,
+    OMNIROUTE_BASE_URL,
 )
-
 
 MAX_RESPONSE_BYTES = 10 * 1024 * 1024
 

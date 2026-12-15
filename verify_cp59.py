@@ -3,7 +3,7 @@
 import unittest
 from unittest import mock
 
-import core.llm as llm
+from core import llm
 from core.readiness_audit import exit_code, render
 
 SECRET = "sk-LEAKLEAKLEAK1234567890"

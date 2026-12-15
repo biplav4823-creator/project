@@ -1,5 +1,4 @@
 import re
-from typing import Any
 
 
 def prompt_construct(instruction, context="", constraints=None):
@@ -50,7 +49,9 @@ def text_extract(text, fields):
     result = {}
     lower = text.lower()
     for field in fields:
-        match = re.search(rf"\b{re.escape(field)}\s*[:=-]\s*([^,;\n]+)", text, re.I)
+        match = re.search(
+            rf"\b{re.escape(field)}\s*[:=-]\s*([^,;\n]+)", text, re.IGNORECASE
+        )
         result[field] = match.group(1).strip() if match else None
     return {
         "fields": result,

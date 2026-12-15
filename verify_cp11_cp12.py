@@ -1,10 +1,8 @@
 import sys
 
-from core.agent import Agent
 from core.main import create_agent
 from core.schema import SchemaError, validate
 from core.state import JobState
-
 
 results = []
 

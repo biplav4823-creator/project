@@ -1,9 +1,9 @@
 from .capabilities import (
     prompt_construct,
+    text_classify,
+    text_extract,
     text_generate,
     text_summarize,
-    text_extract,
-    text_classify,
     text_transform,
 )
 

@@ -1,30 +1,29 @@
-from .agent import Agent
-from .skill import Skill, SkillSpec
-
+from faculties.agentic_ops import register_agentic_ops
+from faculties.data_engineering import register_data_engineering
+from faculties.data_science import register_data_science
+from faculties.gen_ai import register_gen_ai
 from tools.mathematics import (
     calculate,
-    derivative,
-    nth_derivative,
-    integral,
     definite_integral,
-    limit,
-    series,
-    solve_equation,
-    solve_system,
-    factor,
+    derivative,
     expand,
-    simplify,
-    numerical,
+    factor,
+    integral,
+    limit,
     matrix_determinant,
     matrix_inverse,
     matrix_rank,
+    nth_derivative,
+    numerical,
+    series,
+    simplify,
+    solve_equation,
+    solve_system,
 )
-
 from tools.python_tool import run_python
-from faculties.data_science import register_data_science
-from faculties.gen_ai import register_gen_ai
-from faculties.agentic_ops import register_agentic_ops
-from faculties.data_engineering import register_data_engineering
+
+from .agent import Agent
+from .skill import Skill, SkillSpec
 
 
 class RegisteredSkill(Skill):

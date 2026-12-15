@@ -12,7 +12,8 @@ from __future__ import annotations
 import json
 import os
 import re
-from typing import Any, Callable, Dict, List, Optional
+from collections.abc import Callable
+from typing import Any
 
 ENV_FLAG = "JARVIS_LLM_PLANNER"
 MAX_DESCRIPTION = 500
@@ -27,15 +28,15 @@ class LLMPlanner:
     def __init__(
         self,
         base: Any,
-        ask: Optional[Callable[[str], str]] = None,
-        enabled: Optional[bool] = None,
+        ask: Callable[[str], str] | None = None,
+        enabled: bool | None = None,
         catalog_limit: int = 40,
     ):
         self._base = base
         self._ask = ask
         self._enabled = enabled
         self._catalog_limit = catalog_limit
-        self.decisions: List[Dict[str, Any]] = []
+        self.decisions: list[dict[str, Any]] = []
 
     def __getattr__(self, name: str) -> Any:
         if name in ("_base", "_ask", "_enabled", "_catalog_limit", "decisions"):
@@ -55,7 +56,7 @@ class LLMPlanner:
         return ask_ollama
 
     # ------------------------------------------------------------------ plan
-    def plan(self, user_input: str) -> Dict[str, Any]:
+    def plan(self, user_input: str) -> dict[str, Any]:
         plan = self._base.plan(user_input)
         self.decisions = []
         if not self._is_enabled():
@@ -97,8 +98,8 @@ class LLMPlanner:
         return plan
 
     # --------------------------------------------------------------- helpers
-    def _low_risk_catalog(self, capabilities: Any) -> List[str]:
-        names: List[str] = []
+    def _low_risk_catalog(self, capabilities: Any) -> list[str]:
+        names: list[str] = []
         try:
             for name in capabilities.list():
                 cap = capabilities.get(name)
@@ -116,7 +117,7 @@ class LLMPlanner:
         except Exception:
             return ""
 
-    def _choose(self, description: str, pool: List[str], capabilities: Any):
+    def _choose(self, description: str, pool: list[str], capabilities: Any):
         listing = "\n".join(f"- {n}: {self._describe(capabilities, n)}" for n in pool)
         prompt = (
             "You select a tool for one step of a task.\n"
@@ -141,7 +142,7 @@ class LLMPlanner:
         return name, "valid"
 
     @staticmethod
-    def _parse(reply: Any) -> Optional[str]:
+    def _parse(reply: Any) -> str | None:
         if not isinstance(reply, str):
             return None
         for candidate in (reply, *re.findall(r"\{.*?\}", reply, flags=re.DOTALL)):

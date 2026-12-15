@@ -19,9 +19,10 @@ import statistics
 import sys
 import tempfile
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any
 
 
 @dataclass
@@ -37,10 +38,10 @@ class ToolSpec:
 class Trial:
     """Per-trial fixtures. Created fresh for every run so counters reset."""
 
-    tools: List[ToolSpec]
-    check: Callable[[Any, "Trial"], bool]
-    calls: Dict[str, int] = field(default_factory=dict)
-    outputs: List[Any] = field(default_factory=list)
+    tools: list[ToolSpec]
+    check: Callable[[Any, Trial], bool]
+    calls: dict[str, int] = field(default_factory=dict)
+    outputs: list[Any] = field(default_factory=list)
 
 
 @dataclass
@@ -49,7 +50,7 @@ class EvalTask:
     goal: str
     prepare: Callable[[], Trial]
     expect_status: str = "completed"
-    max_calls: Optional[int] = None
+    max_calls: int | None = None
 
 
 def _counting(trial: Trial, name: str, fn: Callable[..., Any]) -> Callable[..., Any]:
@@ -72,9 +73,9 @@ def default_agent_factory(db_path: str):
     return agent
 
 
-def run_trial(task: EvalTask, agent_factory: Callable[[str], Any]) -> Dict[str, Any]:
+def run_trial(task: EvalTask, agent_factory: Callable[[str], Any]) -> dict[str, Any]:
     started = time.monotonic()
-    result: Dict[str, Any] = {
+    result: dict[str, Any] = {
         "status": None,
         "passed": False,
         "false_success": False,
@@ -122,15 +123,15 @@ def run_trial(task: EvalTask, agent_factory: Callable[[str], Any]) -> Dict[str, 
 
 
 def run_suite(
-    tasks: List[EvalTask],
+    tasks: list[EvalTask],
     k: int = 3,
     agent_factory: Callable[[str], Any] = default_agent_factory,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     if k < 1:
         raise ValueError("k must be >= 1")
     per_task = []
     total = passes = false_successes = 0
-    latencies: List[float] = []
+    latencies: list[float] = []
     for task in tasks:
         trials = [run_trial(task, agent_factory) for _ in range(k)]
         ok = sum(1 for t in trials if t["passed"])
@@ -240,7 +241,7 @@ def _task_idempotent_retry() -> Trial:
     )
 
 
-def builtin_tasks() -> List[EvalTask]:
+def builtin_tasks() -> list[EvalTask]:
     return [
         EvalTask("arithmetic_end_state", "calculate 2 + 3", _task_arithmetic),
         EvalTask(

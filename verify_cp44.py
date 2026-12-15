@@ -12,11 +12,10 @@ import unittest
 from pathlib import Path
 
 from core.errors import (
-    ErrorInfo,
-    ExecutionNotStartedError,
-    OUTCOME_FAILED,
     OUTCOME_NOT_STARTED,
     OUTCOME_UNKNOWN,
+    ErrorInfo,
+    ExecutionNotStartedError,
     ToolFailure,
     classify,
 )

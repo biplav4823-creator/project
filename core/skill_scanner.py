@@ -9,7 +9,7 @@ from __future__ import annotations
 import ast
 import os
 import re
-from typing import Any, Dict, List
+from typing import Any
 
 HIGH_IMPORTS = {"subprocess", "socket", "ctypes", "pty", "multiprocessing"}
 NET_IMPORTS = {
@@ -161,8 +161,8 @@ def _call_findings(node, bindings, filename):
     return out
 
 
-def scan_source(source: str, filename: str = "") -> List[Dict[str, Any]]:
-    findings: List[Dict[str, Any]] = []
+def scan_source(source: str, filename: str = "") -> list[dict[str, Any]]:
+    findings: list[dict[str, Any]] = []
     try:
         tree = ast.parse(source)
     except (SyntaxError, ValueError):
@@ -241,8 +241,8 @@ def scan_source(source: str, filename: str = "") -> List[Dict[str, Any]]:
     return findings
 
 
-def scan_tree(root: str) -> List[Dict[str, Any]]:
-    findings: List[Dict[str, Any]] = []
+def scan_tree(root: str) -> list[dict[str, Any]]:
+    findings: list[dict[str, Any]] = []
     count = 0
     for base, dirs, files in os.walk(root, followlinks=False):
         dirs[:] = [d for d in dirs if d not in (".git", "__pycache__")]
@@ -274,7 +274,7 @@ def scan_tree(root: str) -> List[Dict[str, Any]]:
     return findings
 
 
-def verdict(findings: List[Dict[str, Any]]) -> str:
+def verdict(findings: list[dict[str, Any]]) -> str:
     severities = {f["severity"] for f in findings}
     if severities & {"critical", "high"}:
         return "block"

@@ -1,8 +1,7 @@
-import asyncio
 from typing import Any
+
 from capabilities.capability import Capability
 from capabilities.registry import CapabilityRegistry
-from core.errors import classify
 
 
 async def detect_activity(arguments: dict) -> Any:

@@ -143,6 +143,7 @@ class RealAgentWiringTests(unittest.TestCase):
     def test_agent_uses_llm_planner_and_keeps_default_behaviour(self):
         import tempfile
         from pathlib import Path
+
         from core.agent import Agent
         from core.state_store import StateStore
 

@@ -1,17 +1,15 @@
-import urllib.request
+import ast
+import datetime
+import operator
+import os
+import subprocess
 import urllib.error
 import urllib.parse
-import json
-import datetime
+import urllib.request
 import webbrowser
-import subprocess
-import os
-import ast
-import operator
 
-import speech_recognition as sr
 import pyttsx3
-
+import speech_recognition as sr
 
 # ---------------- CONFIGURATION ----------------
 
@@ -333,8 +331,8 @@ def handle_command(command):
 def ask_ollama(user_message):
     from core.llm import (
         ask_messages,
-        list_omniroute_models,
         get_active_model,
+        list_omniroute_models,
         set_active_model,
     )
 

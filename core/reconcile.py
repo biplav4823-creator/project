@@ -22,7 +22,7 @@ from __future__ import annotations
 import argparse
 import getpass
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from core.state_store import StateStore
 
@@ -128,7 +128,7 @@ def reconcile(
         )
 
     new_status = OUTCOMES[outcome]
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(UTC).isoformat()
     changes = []
     for _, execution in targets:
         changes.append(

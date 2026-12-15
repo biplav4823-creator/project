@@ -1,8 +1,8 @@
 from .capabilities import (
-    data_statistics,
     data_correlation,
-    linear_regression,
+    data_statistics,
     dataset_profile,
+    linear_regression,
 )
 
 

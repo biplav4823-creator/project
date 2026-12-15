@@ -2,17 +2,15 @@
 
 from __future__ import annotations
 
-import os
-import time
-import random
-import string
-import sys
-import math
 import asyncio
+import math
+import os
+import random
+import sys
+import time
 from pathlib import Path
 
 import pytest
-
 
 # ---------------------------------------------------------------------------
 # Helpers / fixtures
@@ -243,7 +241,8 @@ class TestCalculatorHypothesisFuzz:
         if not self._hypothesis_available:
             pytest.skip("hypothesis not installed")
 
-        from hypothesis import given, settings, strategies as st
+        from hypothesis import given, settings
+        from hypothesis import strategies as st
 
         @settings(max_examples=50, derandomize=True, deadline=5000)
         @given(st.text(alphabet=self._safe_chars(), min_size=1, max_size=100))

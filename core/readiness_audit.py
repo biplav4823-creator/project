@@ -15,8 +15,9 @@ import re
 import subprocess
 import sys
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable, Dict, List
+
 from core.redact import redact
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -33,7 +34,7 @@ _ALLOWLISTED_PROBES = {
     "sk-SUBPROCESSSECRET123456",
 }
 
-RESULTS: List[Dict[str, str]] = []
+RESULTS: list[dict[str, str]] = []
 
 
 def rec(area: str, check: str, status: str, detail: str = "") -> None:
@@ -63,7 +64,7 @@ def audit_provider() -> None:
     area = "provider"
     from unittest import mock
 
-    import core.llm as llm
+    from core import llm
 
     names = (
         "ask_messages",
@@ -228,6 +229,7 @@ def audit_observability() -> None:
         # -> StateStore path, with requests.post mocked at the HTTP layer.
         # This verifies the observability pipeline without calling real endpoints.
         from unittest import mock as _mock
+
         import requests as _requests
 
         class _FakeResponse:
@@ -501,7 +503,7 @@ def audit_repo() -> None:
     )
 
 
-def render(results: List[Dict[str, str]]) -> str:
+def render(results: list[dict[str, str]]) -> str:
     lines, area = [], None
     for r in results:
         if r["area"] != area:
@@ -517,7 +519,7 @@ def render(results: List[Dict[str, str]]) -> str:
     return "\n".join(lines)
 
 
-def exit_code(results: List[Dict[str, str]]) -> int:
+def exit_code(results: list[dict[str, str]]) -> int:
     return 1 if any(r["status"] == "FAIL" for r in results) else 0
 
 

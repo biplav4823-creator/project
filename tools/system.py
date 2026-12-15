@@ -1,15 +1,13 @@
-import platform
 import os
-import sys
-import subprocess
-import json
+import platform
 import shutil
+import subprocess
+import sys
 from typing import Any
+
 from capabilities.capability import Capability
 from capabilities.registry import CapabilityRegistry
-from core.errors import classify
 from core.redact import redact_error_payload
-
 
 _SAFE_ENV_KEYS = frozenset(
     {

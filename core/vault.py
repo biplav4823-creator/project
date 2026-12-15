@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import os
 import re
-from typing import Any, Dict, List, Mapping, Optional
+from collections.abc import Mapping
+from typing import Any
+
 from core.redact import redact
 
 NAME_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
@@ -20,10 +22,10 @@ class SecretUnavailable(KeyError):
 
 
 class SecretBroker:
-    def __init__(self, env: Optional[Mapping[str, str]] = None):
+    def __init__(self, env: Mapping[str, str] | None = None):
         self._env = env if env is not None else os.environ
-        self._map: Dict[str, str] = {}
-        self.audit: List[Dict[str, Any]] = []
+        self._map: dict[str, str] = {}
+        self.audit: list[dict[str, Any]] = []
 
     def register(self, name: str, env_var: str) -> None:
         if not NAME_RE.match(name or "") or not ENV_RE.match(env_var or ""):

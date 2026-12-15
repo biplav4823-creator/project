@@ -13,7 +13,7 @@ import math
 import re
 import urllib.parse
 from collections import Counter
-from typing import Any, Optional
+from typing import Any
 
 REDACTION_PLACEHOLDER = "[REDACTED]"
 REDACTION_ERROR = "[REDACTION_ERROR]"
@@ -265,9 +265,9 @@ def safe_error_message(exc: BaseException, cap: int = 500) -> tuple[str, bool]:
 def redact_error_payload(
     exc: BaseException,
     *,
-    provider: Optional[str] = None,
+    provider: str | None = None,
     retryable: bool = False,
-    correlation_id: Optional[str] = None,
+    correlation_id: str | None = None,
     cap: int = 500,
 ) -> dict[str, Any]:
     """Build a secret-safe structured error payload for events and tool errors."""

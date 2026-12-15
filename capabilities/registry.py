@@ -1,5 +1,6 @@
-from .capability import Capability
 from core.tool import CapabilityTool
+
+from .capability import Capability
 
 
 def _phrase_matches(phrase, query):

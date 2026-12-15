@@ -2,7 +2,6 @@ import csv
 import io
 import math
 from collections import defaultdict
-from typing import Any
 
 
 def _records(rows):

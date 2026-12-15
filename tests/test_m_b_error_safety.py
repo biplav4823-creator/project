@@ -6,10 +6,8 @@ import base64
 import io
 import json
 import logging
-import os
 import pathlib
 import re
-import tempfile
 import urllib.parse
 from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
@@ -35,21 +33,23 @@ def _forbidden_forms(sec: str) -> list[str]:
 
 
 def test_model_call_error_schema_and_redaction():
-    import core.llm as llm
+    from core import llm
 
     sec = _planted()
     captured = []
     llm.set_model_event_callback(captured.append)
     try:
-        with mock.patch.object(
-            llm.requests,
-            "post",
-            side_effect=RuntimeError(f"upstream failed {sec} " + "x" * 600),
+        with (
+            mock.patch.object(
+                llm.requests,
+                "post",
+                side_effect=RuntimeError(f"upstream failed {sec} " + "x" * 600),
+            ),
+            pytest.raises(RuntimeError),
         ):
-            with pytest.raises(RuntimeError):
-                llm._ask_ollama(
-                    [{"role": "user", "content": "hi"}], "http://127.0.0.1:1", "m1"
-                )
+            llm._ask_ollama(
+                [{"role": "user", "content": "hi"}], "http://127.0.0.1:1", "m1"
+            )
     finally:
         llm.set_model_event_callback(None)
 
@@ -84,14 +84,13 @@ def test_debug_mode_still_redacts_in_recovery(monkeypatch):
 
 
 def test_sink_sweep_10_plus_origins(tmp_path, monkeypatch):
-    import core.llm as llm
+    from core import llm
     from core.agent import Agent
     from core.artifacts import ArtifactStore
     from core.errors import classify
     from core.memory import MemoryStore
     from core.recovery import Recovery
     from core.state_store import StateStore
-    from core.trace import build_trace
     from core.vault import SecretBroker
     from tools.system import run_cmd
 
@@ -122,7 +121,7 @@ def test_sink_sweep_10_plus_origins(tmp_path, monkeypatch):
                     llm._ask_ollama(
                         [{"role": "user", "content": "hi"}], "http://127.0.0.1:1", "m"
                     )
-                except Exception as e:
+                except Exception:
                     pass
 
             # 2. core.llm._ask_omniroute
