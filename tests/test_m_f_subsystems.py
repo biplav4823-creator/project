@@ -918,9 +918,9 @@ def test_skill_scanner_never_executes_side_effect_payload_unit(tmp_path):
 
     marker = tmp_path / "pwned.txt"
     payloads = [
-        "open(%r, 'w').write('x')\n" % str(marker),
-        "eval(\"open(%r, 'w')\")\n" % str(marker),
-        "import subprocess\nsubprocess.run(['touch', %r])\n" % str(marker),
+        f"open({str(marker)!r}, 'w').write('x')\n",
+        f"eval(\"open({str(marker)!r}, 'w')\")\n",
+        f"import subprocess\nsubprocess.run(['touch', {str(marker)!r}])\n",
         "raise SystemExit(1)\n",
         "1/0\n",
     ]

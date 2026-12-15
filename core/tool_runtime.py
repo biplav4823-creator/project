@@ -1,7 +1,7 @@
 import inspect
 import threading
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, ClassVar
 
 from core.dag import run_dag
 from core.dag import validate as validate_dag
@@ -23,7 +23,12 @@ class ToolExecutionResult:
 class ToolRuntime:
     """Governed execution boundary for canonical JARVIS tools."""
 
-    RISK_ORDER = {"low": 0, "medium": 1, "high": 2, "critical": 3}
+    RISK_ORDER: ClassVar[dict[str, int]] = {
+        "low": 0,
+        "medium": 1,
+        "high": 2,
+        "critical": 3,
+    }
     BLOCKED_PERMISSIONS = frozenset(
         {
             "system_admin",
@@ -673,11 +678,3 @@ class ToolRuntime:
             return ToolExecutionResult(
                 "dag_execute", "failed", error=info.message, error_info=info
             )
-
-    def health(self, name):
-        tool = self.get_tool(name)
-        return (
-            dict(tool.health())
-            if hasattr(tool, "health")
-            else {"name": name, "healthy": True}
-        )

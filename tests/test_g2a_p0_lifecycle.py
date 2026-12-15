@@ -59,7 +59,7 @@ class AtomicStateAndLeaseTests(unittest.TestCase):
             self.assertEqual(mode.lower(), "wal")
 
             # Bad event payload (non-dict or missing event_type) must roll back state save too
-            with self.assertRaises(Exception):
+            with self.assertRaises(ValueError):
                 store.save_with_events(
                     "job-atomic-1",
                     {"job_id": "job-atomic-1", "status": "running"},
@@ -168,7 +168,7 @@ class IdempotencyForwardingTests(unittest.TestCase):
             raw["plan"][0]["status"] = "failed"
             agent.orchestrator.state_store.save(state.job_id, raw)
 
-            resumed = agent.resume(state.job_id)
+            agent.resume(state.job_id)
             loaded = agent.orchestrator.state_store.load(state.job_id)
             # Should reuse without calling tool again and without leaving RUNNING records
             self.assertEqual(calls["n"], 1)

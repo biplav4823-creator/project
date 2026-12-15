@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import importlib.util
 import math
 import os
 import random
@@ -226,12 +227,7 @@ class TestCalculatorHypothesisFuzz:
 
     @pytest.fixture(autouse=True)
     def _check_hypothesis(self):
-        try:
-            import hypothesis
-
-            self._hypothesis_available = True
-        except ImportError:
-            self._hypothesis_available = False
+        self._hypothesis_available = importlib.util.find_spec("hypothesis") is not None
 
     def _safe_chars(self):
         # Characters that can form valid expressions

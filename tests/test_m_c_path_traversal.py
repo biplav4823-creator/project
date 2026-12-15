@@ -133,9 +133,11 @@ def test_files_toctou_handle_verification_catches_swap(tmp_path, monkeypatch):
             return orig_open(outside_file, *args, **kwargs)
         return orig_open(path, *args, **kwargs)
 
-    with mock.patch("builtins.open", side_effect=swapped_open):
-        with pytest.raises(PermissionError):
-            files_mod.read_file({"path": "victim.txt"})
+    with (
+        mock.patch("builtins.open", side_effect=swapped_open),
+        pytest.raises(PermissionError),
+    ):
+        files_mod.read_file({"path": "victim.txt"})
 
 
 def test_files_fd_identity_matches_expected_file(tmp_path):
@@ -163,7 +165,7 @@ def test_files_fd_identity_rejects_other_file(tmp_path):
 def test_files_write_size_cap_and_secret_safe_error(tmp_path, monkeypatch):
     from tools.files import MAX_FILE_BYTES, write_file
 
-    ws, _ = _setup_workspace(tmp_path, monkeypatch)
+    _, _ = _setup_workspace(tmp_path, monkeypatch)
     big = "A" * (MAX_FILE_BYTES + 1)
     with pytest.raises(ValueError):
         write_file({"path": "too_big.txt", "content": big})

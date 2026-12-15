@@ -41,9 +41,9 @@ def test_ollama_only_failure_is_redacted():
     with (
         mock.patch.object(llm, "LLM_PROVIDER", "ollama"),
         mock.patch.object(llm, "_ask_ollama", side_effect=RuntimeError(combo)),
+        pytest.raises(RuntimeError) as ctx,
     ):
-        with pytest.raises(RuntimeError) as ctx:
-            llm.ask_messages([{"role": "user", "content": "hi"}])
+        llm.ask_messages([{"role": "user", "content": "hi"}])
     _assert_redacted(sec, str(ctx.value))
 
 
@@ -52,9 +52,9 @@ def test_ollama_only_failure_preserves_redacted_type_without_raw_cause():
     with (
         mock.patch.object(llm, "LLM_PROVIDER", "ollama"),
         mock.patch.object(llm, "_ask_ollama", side_effect=RuntimeError(sec)),
+        pytest.raises(RuntimeError) as ctx,
     ):
-        with pytest.raises(RuntimeError) as ctx:
-            llm.ask_messages([{"role": "user", "content": "hi"}])
+        llm.ask_messages([{"role": "user", "content": "hi"}])
     # Security invariant wins over raw-cause preservation (reconciled with
     # PR #11): a secret-bearing original must not stay reachable through
     # __cause__/__context__. The redacted message still carries the

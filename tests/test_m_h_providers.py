@@ -62,7 +62,7 @@ def _mock_response(
 @contextmanager
 def _capture_model_events():
     captured = []
-    token = llm.set_model_event_callback(captured.append)
+    llm.set_model_event_callback(captured.append)
     try:
         yield captured
     finally:
@@ -177,10 +177,10 @@ class TestLlmCoreMocked:
         with (
             mock.patch.object(llm.requests, "post", return_value=response),
             mock.patch.object(llm, "_api_key", return_value="sk-real-key-12345678"),
+            _capture_model_events() as captured,
+            pytest.raises(Exception) as excinfo,
         ):
-            with _capture_model_events() as captured:
-                with pytest.raises(Exception) as excinfo:
-                    llm._ask_omniroute([{"role": "user", "content": "hi"}], "m")
+            llm._ask_omniroute([{"role": "user", "content": "hi"}], "m")
         assert PLANTED_SECRET not in str(excinfo.value)
         for event in captured:
             _assert_no_secret(json.dumps(event["payload"]))
@@ -229,9 +229,9 @@ class TestLlmCoreMocked:
                 ),
             ),
             mock.patch.object(llm, "_api_key", return_value="sk-real-key-12345678"),
+            pytest.raises(RuntimeError) as excinfo,
         ):
-            with pytest.raises(RuntimeError) as excinfo:
-                llm._ask_omniroute([{"role": "user", "content": "hi"}], "m")
+            llm._ask_omniroute([{"role": "user", "content": "hi"}], "m")
         assert_chain_clean(excinfo.value)
 
         with (
@@ -241,9 +241,9 @@ class TestLlmCoreMocked:
                 side_effect=RuntimeError(f"upstream failed {PLANTED_SECRET}"),
             ),
             mock.patch.object(llm, "_api_key", return_value="sk-real-key-12345678"),
+            pytest.raises(RuntimeError) as excinfo,
         ):
-            with pytest.raises(RuntimeError) as excinfo:
-                llm._ask_omniroute([{"role": "user", "content": "hi"}], "m")
+            llm._ask_omniroute([{"role": "user", "content": "hi"}], "m")
         assert_chain_clean(excinfo.value)
 
         with (
@@ -279,9 +279,9 @@ class TestLlmCoreMocked:
         with (
             mock.patch.object(llm.requests, "post", return_value=response),
             mock.patch.object(llm, "_api_key", return_value="sk-real-key-12345678"),
+            _capture_model_events() as captured,
         ):
-            with _capture_model_events() as captured:
-                answer = llm._ask_omniroute([{"role": "user", "content": "hi"}], "m")
+            answer = llm._ask_omniroute([{"role": "user", "content": "hi"}], "m")
         assert answer == "gateway reply"
         success_events = [e for e in captured if e["payload"].get("success") is True]
         assert len(success_events) == 1
@@ -289,9 +289,11 @@ class TestLlmCoreMocked:
 
     def test_ask_ollama_success_returns_text_and_success_event(self):
         response = _mock_response(200, {"message": {"content": "local reply"}})
-        with mock.patch.object(llm.requests, "post", return_value=response):
-            with _capture_model_events() as captured:
-                answer = llm._ask_ollama([{"role": "user", "content": "hi"}])
+        with (
+            mock.patch.object(llm.requests, "post", return_value=response),
+            _capture_model_events() as captured,
+        ):
+            answer = llm._ask_ollama([{"role": "user", "content": "hi"}])
         assert answer == "local reply"
         success_events = [e for e in captured if e["payload"].get("success") is True]
         assert len(success_events) == 1
@@ -301,26 +303,32 @@ class TestLlmCoreMocked:
         with (
             mock.patch.object(llm.requests, "post", return_value=response),
             mock.patch.object(llm, "_api_key", return_value="sk-real-key-12345678"),
+            pytest.raises(RuntimeError),
         ):
-            with pytest.raises(RuntimeError):
-                llm._ask_omniroute([{"role": "user", "content": "hi"}], "m")
+            llm._ask_omniroute([{"role": "user", "content": "hi"}], "m")
 
     def test_ask_ollama_empty_content_raises_typed_error(self):
         response = _mock_response(200, {"message": {"content": "   "}})
-        with mock.patch.object(llm.requests, "post", return_value=response):
-            with pytest.raises(RuntimeError):
-                llm._ask_ollama([{"role": "user", "content": "hi"}])
+        with (
+            mock.patch.object(llm.requests, "post", return_value=response),
+            pytest.raises(RuntimeError),
+        ):
+            llm._ask_ollama([{"role": "user", "content": "hi"}])
 
     def test_slow_mock_bounded_timeout_error(self):
         def slow_post(*a, **k):
             time.sleep(2)
             raise requests.Timeout("read timeout")
 
-        with mock.patch.object(llm.requests, "post", side_effect=slow_post):
-            with _capture_model_events() as captured:
-                start = time.perf_counter()
-                with pytest.raises(Exception):
-                    llm._ask_ollama([{"role": "user", "content": "hi"}])
+        with (
+            mock.patch.object(llm.requests, "post", side_effect=slow_post),
+            _capture_model_events(),
+            pytest.raises(requests.Timeout),
+        ):
+            start = time.perf_counter()
+            try:
+                llm._ask_ollama([{"role": "user", "content": "hi"}])
+            finally:
                 elapsed = time.perf_counter() - start
         assert elapsed < 5.0, f"slow mock not bounded: {elapsed:.2f}s"
 
@@ -396,10 +404,10 @@ def test_oversized_payload_cap_llm_and_diagnostics():
         mock.patch.object(_llm, "MAX_RESPONSE_BYTES", 1024),
         mock.patch.object(_llm.requests, "post", return_value=resp),
         mock.patch.object(_llm, "_api_key", return_value="sk-real-key-12345678"),
+        _capture_model_events() as captured,
+        pytest.raises(RuntimeError) as excinfo,
     ):
-        with _capture_model_events() as captured:
-            with pytest.raises(RuntimeError) as excinfo:
-                _llm._ask_omniroute([{"role": "user", "content": "hi"}], "m")
+        _llm._ask_omniroute([{"role": "user", "content": "hi"}], "m")
     assert "size cap" in str(excinfo.value)
     _assert_no_secret(str(excinfo.value))
     for event in captured:
@@ -423,10 +431,10 @@ def test_oversized_payload_cap_llm_and_diagnostics():
     with (
         mock.patch.object(_llm, "MAX_RESPONSE_BYTES", 1024),
         mock.patch.object(_llm.requests, "post", return_value=resp2),
+        _capture_model_events() as captured,
+        pytest.raises(RuntimeError) as excinfo,
     ):
-        with _capture_model_events() as captured:
-            with pytest.raises(RuntimeError) as excinfo:
-                _llm._ask_ollama([{"role": "user", "content": "hi"}])
+        _llm._ask_ollama([{"role": "user", "content": "hi"}])
     assert "size cap" in str(excinfo.value)
     _assert_no_secret(str(excinfo.value))
 

@@ -85,13 +85,13 @@ def _collect_bindings(tree):
         elif isinstance(node, ast.ImportFrom):
             for alias in node.names:
                 bindings[alias.asname or alias.name] = alias.name
-        elif isinstance(node, ast.Assign):
-            if (
-                len(node.targets) == 1
-                and isinstance(node.targets[0], ast.Name)
-                and isinstance(node.value, ast.Name)
-            ):
-                bindings[node.targets[0].id] = node.value.id
+        elif (
+            isinstance(node, ast.Assign)
+            and len(node.targets) == 1
+            and isinstance(node.targets[0], ast.Name)
+            and isinstance(node.value, ast.Name)
+        ):
+            bindings[node.targets[0].id] = node.value.id
     return bindings
 
 

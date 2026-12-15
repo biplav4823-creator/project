@@ -136,7 +136,7 @@ class SelectionTests(unittest.TestCase):
         p = planner(["add"], Asker("x"))
         self.assertEqual(p._skill_for("add"), "skill_add")
         with self.assertRaises(AttributeError):
-            p.no_such_attribute
+            _ = p.no_such_attribute
 
 
 class RealAgentWiringTests(unittest.TestCase):

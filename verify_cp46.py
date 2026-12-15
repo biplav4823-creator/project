@@ -97,7 +97,7 @@ class CP46ReconcileTests(unittest.TestCase):
         self.assertIn("execution_reused", self.event_types(store, job_id))
 
     def test_validation_errors(self):
-        agent, store, job_id, _ = self.blocked_job()
+        _, store, job_id, _ = self.blocked_job()
         with self.assertRaises(ReconciliationError):
             reconcile(store, job_id, 1, "not_started", "   ")
         with self.assertRaises(ReconciliationError):
@@ -111,7 +111,7 @@ class CP46ReconcileTests(unittest.TestCase):
         self.assertEqual(len(list_blocked(store)), 1)
 
     def test_audit_event_never_contains_secret_or_result(self):
-        agent, store, job_id, _ = self.blocked_job()
+        _, store, job_id, _ = self.blocked_job()
         reconcile(
             store,
             job_id,
@@ -126,7 +126,7 @@ class CP46ReconcileTests(unittest.TestCase):
         self.assertNotIn("RESULT-VALUE", events)
 
     def test_cli_list_and_resolve(self):
-        agent, store, job_id, _ = self.blocked_job()
+        _, store, job_id, _ = self.blocked_job()
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             self.assertEqual(main(["--db", self.db, "list"]), 0)

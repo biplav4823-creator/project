@@ -176,7 +176,7 @@ def test_sink_sweep_10_plus_origins(tmp_path, monkeypatch):
 
             # 8. core.memory.MemoryStore
             mem = MemoryStore(str(tmp_path / "mem.sqlite"))
-            mid = mem.add(f"note {combo}", namespace="test", source="unit")
+            mem.add(f"note {combo}", namespace="test", source="unit")
             sinks.append(json.dumps(mem.search("note", namespace="test")))
 
             # 9. core.artifacts.ArtifactStore
@@ -218,9 +218,7 @@ def test_lint_guard_no_raw_exception_stringification():
             ):
                 stripped = line.strip()
                 if (
-                    stripped.startswith("#")
-                    or stripped.startswith('"""')
-                    or stripped.startswith("``")
+                    stripped.startswith(("#", '"""', "``"))
                     or "no raw str(exc)" in stripped
                 ):
                     continue

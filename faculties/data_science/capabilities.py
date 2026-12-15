@@ -120,7 +120,7 @@ def dataset_profile(rows):
     if not all(isinstance(row, dict) for row in rows):
         raise TypeError("rows must contain only dictionaries.")
 
-    columns = sorted({key for row in rows for key in row.keys()})
+    columns = sorted({key for row in rows for key in row})
 
     profile = {
         "row_count": len(rows),

@@ -8,12 +8,12 @@ OK = lambda out: True
 
 
 def root(**over):
-    base = dict(
-        max_depth=2,
-        max_fanout=2,
-        max_calls=10,
-        permissions=frozenset({"read", "write"}),
-    )
+    base = {
+        "max_depth": 2,
+        "max_fanout": 2,
+        "max_calls": 10,
+        "permissions": frozenset({"read", "write"}),
+    }
     base.update(over)
     return Delegator(Budget(**base))
 

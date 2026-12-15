@@ -325,10 +325,9 @@ def _wired(module: str) -> bool:
     for path in ROOT.rglob("*.py"):
         rel = path.relative_to(ROOT).as_posix()
         if (
-            rel.startswith(("verify_", "core/readiness_audit"))
+            rel.startswith(("verify_", "core/readiness_audit", "."))
             or rel == f"core/{module}.py"
             or "/." in rel
-            or rel.startswith(".")
         ):
             continue
         try:

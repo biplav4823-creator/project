@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import ClassVar
 
 
 @dataclass(frozen=True)
@@ -16,7 +17,7 @@ class Guardrail:
     CP-14 adds explicit human approval interrupts.
     """
 
-    BLOCKED_PERMISSIONS = {
+    BLOCKED_PERMISSIONS: ClassVar[set[str]] = {
         "system_admin",
         "process_control",
         "network_admin",

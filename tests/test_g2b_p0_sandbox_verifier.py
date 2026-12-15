@@ -21,7 +21,7 @@ class PythonSandboxTests(unittest.TestCase):
             )
             self.assertIn("secret=None", out)
             self.assertNotIn(secret_val, out)
-            pid_line = [ln for ln in out.splitlines() if ln.startswith("pid=")][0]
+            pid_line = next(ln for ln in out.splitlines() if ln.startswith("pid="))
             child_pid = int(pid_line.split("=", 1)[1])
             self.assertNotEqual(child_pid, os.getpid())
         finally:

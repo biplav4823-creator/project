@@ -83,17 +83,23 @@ class _ExponentChecker(ast.NodeVisitor):
         if isinstance(node.op, ast.Pow):
             # Check if exponent evaluates to a large constant
             exp_val = _eval_constant(node.right)
-            if exp_val is not None and isinstance(exp_val, (int, float)):
-                if abs(exp_val) > MAX_EXPONENT:
-                    raise ValueError(f"Exponent too large (max {MAX_EXPONENT})")
+            if (
+                exp_val is not None
+                and isinstance(exp_val, (int, float))
+                and abs(exp_val) > MAX_EXPONENT
+            ):
+                raise ValueError(f"Exponent too large (max {MAX_EXPONENT})")
             # Also check left side for huge base with large exponent
             base_val = _eval_constant(node.left)
-            if base_val is not None and exp_val is not None:
-                if isinstance(base_val, (int, float)) and isinstance(
-                    exp_val, (int, float)
-                ):
-                    if abs(base_val) > 1000 and abs(exp_val) > 100:
-                        raise ValueError("Base and exponent too large")
+            if (
+                base_val is not None
+                and exp_val is not None
+                and isinstance(base_val, (int, float))
+                and isinstance(exp_val, (int, float))
+                and abs(base_val) > 1000
+                and abs(exp_val) > 100
+            ):
+                raise ValueError("Base and exponent too large")
         self.generic_visit(node)
 
 

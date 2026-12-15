@@ -50,7 +50,7 @@ def _validate_raw_path(raw: str) -> None:
     unquoted = urllib.parse.unquote(urllib.parse.unquote(lower))
     if ".." in unquoted.replace("\\", "/").split("/"):
         raise PermissionError("Path traversal '..' not allowed")
-    if raw.startswith("\\\\") or raw.startswith("//"):
+    if raw.startswith(("\\\\", "//")):
         raise PermissionError("UNC or device paths are not allowed")
 
     parts = raw.replace("\\", "/").split("/")
@@ -59,14 +59,13 @@ def _validate_raw_path(raw: str) -> None:
             continue
         if part == "..":
             raise PermissionError("Path traversal '..' not allowed")
-        if part.endswith(".") or part.endswith(" "):
+        if part.endswith((".", " ")):
             raise ValueError("Trailing dot or space in path component")
         # ADS check: colon only allowed in drive letter at index 0 (e.g. C:)
-        if ":" in part:
-            if not (
-                idx == 0 and len(part) == 2 and part[0].isalpha() and part[1] == ":"
-            ):
-                raise PermissionError("Alternate Data Streams (:) are not allowed")
+        if ":" in part and not (
+            idx == 0 and len(part) == 2 and part[0].isalpha() and part[1] == ":"
+        ):
+            raise PermissionError("Alternate Data Streams (:) are not allowed")
         stem = part.split(".")[0].upper()
         if stem in _RESERVED_NAMES:
             raise PermissionError("Reserved device name not allowed")

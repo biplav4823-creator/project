@@ -131,9 +131,10 @@ print("\n=== V17-V8: Docs outdated ===")
 resume_path = os.path.join(ROOT, "docs", "JARVIS_RESUME_STATE.md")
 handoffs_dir = os.path.join(ROOT, "jarvis-handoffs")
 has_handoffs = os.path.isdir(handoffs_dir)
-resume_txt = (
-    open(resume_path, encoding="utf-8").read() if os.path.isfile(resume_path) else ""
-)
+resume_txt = ""
+if os.path.isfile(resume_path):
+    with open(resume_path, encoding="utf-8") as fh:
+        resume_txt = fh.read()
 claims_uncommitted = "uncommitted" in resume_txt.lower()
 check(
     "Resume doc up-to-date and jarvis-handoffs exists",

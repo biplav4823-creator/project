@@ -139,9 +139,11 @@ class SkillRegistry:
         name = manifest["name"]
         if name in self._skills:
             raise ManifestError([f"already registered: {name}"])
-        if payload is not None:
-            if hashlib.sha256(payload).hexdigest() != manifest["provenance"]["sha256"]:
-                raise ManifestError(["payload does not match provenance.sha256"])
+        if (
+            payload is not None
+            and hashlib.sha256(payload).hexdigest() != manifest["provenance"]["sha256"]
+        ):
+            raise ManifestError(["payload does not match provenance.sha256"])
         missing = [d for d in manifest.get("dependencies", []) if d not in self._skills]
         if missing:
             raise ManifestError([f"missing dependency: {d}" for d in missing])

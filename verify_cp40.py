@@ -34,9 +34,11 @@ class CP40StateStoreIsolationTests(unittest.TestCase):
                 self.assertFalse(Path(env_database).exists())
 
     def test_legacy_default_is_preserved_without_environment_override(self):
-        with patch.dict(os.environ, {}, clear=True):
-            with patch.object(StateStore, "_initialize") as initialize:
-                store = StateStore()
+        with (
+            patch.dict(os.environ, {}, clear=True),
+            patch.object(StateStore, "_initialize") as initialize,
+        ):
+            store = StateStore()
 
         self.assertEqual(store.database_path, "jarvis_state.db")
         initialize.assert_called_once_with()

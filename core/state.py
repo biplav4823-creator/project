@@ -1,5 +1,5 @@
 from dataclasses import asdict, dataclass, field
-from typing import Any
+from typing import Any, ClassVar
 
 
 @dataclass
@@ -26,7 +26,13 @@ class ExecutionRecord:
     completed_at: str | None = None
     result: Any = None
 
-    VALID_STATUSES = {"NOT_STARTED", "RUNNING", "SUCCEEDED", "FAILED", "UNKNOWN"}
+    VALID_STATUSES: ClassVar[set[str]] = {
+        "NOT_STARTED",
+        "RUNNING",
+        "SUCCEEDED",
+        "FAILED",
+        "UNKNOWN",
+    }
 
     def __post_init__(self):
         if self.status not in self.VALID_STATUSES:

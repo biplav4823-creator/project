@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, ClassVar
 
 
 @dataclass(frozen=True)
@@ -28,7 +28,7 @@ class ApprovalGate:
     explicit human authorization.
     """
 
-    APPROVAL_RISKS = {"medium", "high"}
+    APPROVAL_RISKS: ClassVar[set[str]] = {"medium", "high"}
 
     def __init__(self, auto_approve=False):
         self.auto_approve = bool(auto_approve)

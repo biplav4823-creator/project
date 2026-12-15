@@ -188,7 +188,7 @@ def test_constraints_pin_every_direct_requirement():
             continue
         for line in req.read_text(encoding="utf-8").splitlines():
             line = line.strip()
-            if not line or line.startswith("#") or line.startswith("-r"):
+            if not line or line.startswith(("#", "-r")):
                 continue
             dep = line.split(";", 1)[0].split(",", 1)[0].split(" ", 1)[0]
             dep = dep.split("[", 1)[0].strip().lower().replace("_", "-")

@@ -55,9 +55,9 @@ class ProviderTests(unittest.TestCase):
             mock.patch.object(llm, "get_active_model", lambda: "m"),
             mock.patch.object(llm, "_ask_omniroute", boom),
             mock.patch.object(llm, "_ask_ollama", boom),
+            self.assertRaises(RuntimeError) as ctx,
         ):
-            with self.assertRaises(RuntimeError) as ctx:
-                llm.ask_messages(MSGS)
+            llm.ask_messages(MSGS)
         text = str(ctx.exception)
         self.assertNotIn(SECRET, text)
         self.assertIn("OmniRoute", text)

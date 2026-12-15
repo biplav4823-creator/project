@@ -72,9 +72,9 @@ class CP35GatewayDiagnosticsTests(unittest.TestCase):
         with (
             patch.object(llm, "_api_key", return_value="test-secret"),
             patch.object(llm.requests, "get", return_value=response),
+            self.assertRaises(RuntimeError) as caught,
         ):
-            with self.assertRaises(RuntimeError) as caught:
-                llm.list_omniroute_models()
+            llm.list_omniroute_models()
 
         message = str(caught.exception)
         self.assertIn("HTTP 401", message)

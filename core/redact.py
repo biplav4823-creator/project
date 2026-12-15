@@ -162,7 +162,7 @@ def _redact_high_entropy(match: re.Match[str]) -> str:
     # Skip obvious POSIX/Windows path segments
     if "/" in tok and tok.count("/") >= 2 and "=" not in tok:
         return tok
-    if tok.startswith("http") or tok.startswith("C:"):
+    if tok.startswith(("http", "C:")):
         return tok
     ent = _shannon_entropy(tok)
     classes = _char_classes(tok)
