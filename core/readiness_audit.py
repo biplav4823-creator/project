@@ -12,6 +12,7 @@ import argparse
 import json
 import os
 import re
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -46,7 +47,7 @@ def rec(area: str, check: str, status: str, detail: str = "") -> None:
 def guarded(area: str, check: str, fn: Callable[[], None]) -> None:
     try:
         fn()
-    except Exception as exc:  # type name only
+    except Exception as exc:  # type name only  # noqa: BLE001 -- readiness guarded audit continues
         rec(area, check, "FAIL", f"audit step raised {type(exc).__name__}")
 
 
@@ -152,7 +153,7 @@ def audit_provider_live() -> None:
             timeout=90,
             check=False,
         )
-    except Exception as exc:
+    except (OSError, subprocess.SubprocessError, ValueError) as exc:
         rec(area, "provider diagnostics", "FAIL", type(exc).__name__)
         return
     out = redact((proc.stdout or "") + (proc.stderr or ""))
@@ -282,7 +283,14 @@ def audit_observability() -> None:
             dump += json.dumps(
                 agent2.orchestrator.state_store.load(bad.job_id), default=str
             )
-        except Exception:
+        except (
+            sqlite3.Error,
+            OSError,
+            ValueError,
+            TypeError,
+            AttributeError,
+            RecursionError,
+        ):
             pass
         rec(
             area,

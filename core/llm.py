@@ -92,7 +92,7 @@ def _emit_model_event(
                     },
                 }
             )
-        except Exception:
+        except Exception:  # noqa: BLE001, S110 -- provider fallback/telemetry-never-break
             pass  # Never let event emission break the main flow
 
 
@@ -353,7 +353,7 @@ def ask_messages(messages, ollama_url=None, ollama_model=None):
     try:
         _model = get_active_model()
         return _attributed("omniroute", _model, _ask_omniroute(messages, _model))
-    except Exception as omni_error:
+    except Exception as omni_error:  # noqa: BLE001 -- provider fallback/telemetry-never-break
         omni_summary = _error_summary(omni_error)
         try:
             return _attributed(
@@ -361,7 +361,7 @@ def ask_messages(messages, ollama_url=None, ollama_model=None):
                 ollama_model or OLLAMA_MODEL,
                 _ask_ollama(messages, ollama_url, ollama_model),
             )
-        except Exception as ollama_error:
+        except Exception as ollama_error:  # noqa: BLE001 -- provider fallback/telemetry-never-break
             pending_message = (
                 "Both OmniRoute and Ollama failed. "
                 f"OmniRoute: {omni_summary}; "

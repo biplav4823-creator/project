@@ -785,7 +785,7 @@ class Orchestrator:
                     tools,
                 )
 
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 -- orchestrator/scheduler/dag/delegation/evals arbitrary-callable failure recorded+continue
                 info = classify(exc)
                 attempts = state.recovery_attempts.get(step.id, 0)
                 recover_method = self.recovery.recover
@@ -805,7 +805,7 @@ class Orchestrator:
                     if callable(idempotency_lookup):
                         try:
                             tool_idempotent = bool(idempotency_lookup(capability))
-                        except Exception:
+                        except Exception:  # noqa: BLE001 -- orchestrator/scheduler/dag/delegation/evals arbitrary-callable failure recorded+continue
                             tool_idempotent = None
                     recovery_result = recover_method(
                         exc, tool_idempotent=tool_idempotent

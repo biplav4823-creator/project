@@ -220,7 +220,7 @@ class ToolRuntime:
                 name, "succeeded", result=result, idempotency_key=idempotency_key
             )
 
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- tool_runtime governed boundary
             info = classify(exc)
             return ToolExecutionResult(
                 name,
@@ -261,7 +261,7 @@ class ToolRuntime:
                 dry_run=True,
                 error=f"Tool '{name}' does not support dry-run.",
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- tool_runtime governed boundary
             info = classify(exc)
             return ToolExecutionResult(
                 name,
@@ -302,7 +302,7 @@ class ToolRuntime:
                     self.delegation_budget, _shared=self._delegation_shared
                 )
                 return delegator.delegate(name, fn, permissions, output_schema, verify)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- tool_runtime governed boundary
             from core.errors import classify
 
             info = classify(exc)
@@ -329,7 +329,7 @@ class ToolRuntime:
             return ToolExecutionResult(
                 "artifact_put", "succeeded", result={"artifact_id": aid}
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- tool_runtime governed boundary
             from core.errors import classify
 
             info = classify(exc)
@@ -345,7 +345,7 @@ class ToolRuntime:
         try:
             data = self.artifact_store.get(aid)
             return ToolExecutionResult("artifact_get", "succeeded", result=data)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- tool_runtime governed boundary
             from core.errors import classify
 
             info = classify(exc)
@@ -361,7 +361,7 @@ class ToolRuntime:
         try:
             info = self.artifact_store.info(aid)
             return ToolExecutionResult("artifact_info", "succeeded", result=info)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- tool_runtime governed boundary
             from core.errors import classify
 
             info = classify(exc)
@@ -379,7 +379,7 @@ class ToolRuntime:
             return ToolExecutionResult(
                 "artifact_verify", "succeeded", result={"verified": ok}
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- tool_runtime governed boundary
             from core.errors import classify
 
             info = classify(exc)
@@ -397,7 +397,7 @@ class ToolRuntime:
             return ToolExecutionResult(
                 "artifact_lineage", "succeeded", result={"lineage": lineage}
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- tool_runtime governed boundary
             from core.errors import classify
 
             info = classify(exc)
@@ -416,7 +416,7 @@ class ToolRuntime:
         try:
             value = self.secret_broker.get(name, purpose)
             return ToolExecutionResult("secret_get", "succeeded", result=value)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- tool_runtime governed boundary
             from core.errors import classify
 
             info = classify(exc)
@@ -434,7 +434,7 @@ class ToolRuntime:
             return ToolExecutionResult(
                 "secret_available", "succeeded", result={"available": ok}
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- tool_runtime governed boundary
             from core.errors import classify
 
             info = classify(exc)
@@ -450,7 +450,7 @@ class ToolRuntime:
         try:
             scrubbed = self.secret_broker.scrub(text)
             return ToolExecutionResult("secret_scrub", "succeeded", result=scrubbed)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- tool_runtime governed boundary
             from core.errors import classify
 
             info = classify(exc)
@@ -484,7 +484,7 @@ class ToolRuntime:
             return ToolExecutionResult(
                 "schedule_add", "succeeded", result={"job_id": jid}
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- tool_runtime governed boundary
             from core.errors import classify
 
             info = classify(exc)
@@ -504,7 +504,7 @@ class ToolRuntime:
         try:
             due = self.orchestrator.scheduler.due()
             return ToolExecutionResult("schedule_due", "succeeded", result={"due": due})
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- tool_runtime governed boundary
             from core.errors import classify
 
             info = classify(exc)
@@ -538,7 +538,7 @@ class ToolRuntime:
             return ToolExecutionResult(
                 "memory_add", "succeeded", result={"memory_id": mid}
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- tool_runtime governed boundary
             from core.errors import classify
 
             info = classify(exc)
@@ -565,7 +565,7 @@ class ToolRuntime:
             return ToolExecutionResult(
                 "memory_search", "succeeded", result={"results": results}
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- tool_runtime governed boundary
             from core.errors import classify
 
             info = classify(exc)
@@ -601,7 +601,7 @@ class ToolRuntime:
                     "reason": decision.reason,
                 },
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- tool_runtime governed boundary
             from core.errors import classify
 
             info = classify(exc)
@@ -628,7 +628,7 @@ class ToolRuntime:
             return ToolExecutionResult(
                 "mcp_allow", "succeeded", result={"allowed": f"{server}/{tool}"}
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- tool_runtime governed boundary
             from core.errors import classify
 
             info = classify(exc)
@@ -650,7 +650,7 @@ class ToolRuntime:
         try:
             result = self.orchestrator.mcp_allowlist.invoke(server, tool, args or {})
             return ToolExecutionResult("mcp_invoke", "succeeded", result=result)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- tool_runtime governed boundary
             from core.errors import classify
 
             info = classify(exc)
@@ -671,7 +671,7 @@ class ToolRuntime:
             validate_dag(tasks)
             results = run_dag(tasks, max_workers=max_workers, fail_fast=fail_fast)
             return ToolExecutionResult("dag_execute", "succeeded", result=results)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- tool_runtime governed boundary
             from core.errors import classify
 
             info = classify(exc)

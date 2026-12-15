@@ -6,6 +6,14 @@ from capabilities.capability import Capability
 from capabilities.registry import CapabilityRegistry
 
 # Resource limits
+
+
+class ForbiddenConstructError(ValueError, TypeError):
+    """Dual contract: signals both invalid type (TypeError) and invalid value (ValueError).
+    Raised for forbidden AST constructs (attribute access, including attribute
+    calls)."""
+
+
 MAX_INPUT_LENGTH = 10000
 MAX_AST_NODES = 1000
 MAX_EXPONENT = 10000
@@ -40,7 +48,7 @@ def _eval_constant(node):
         if left is not None and right is not None:
             try:
                 return left**right
-            except Exception:
+            except (TypeError, ZeroDivisionError, OverflowError, ValueError):
                 return None
     if isinstance(node, ast.BinOp) and isinstance(
         node.op, (ast.Mult, ast.Add, ast.Sub, ast.Div, ast.FloorDiv, ast.Mod)
@@ -61,7 +69,7 @@ def _eval_constant(node):
                     return left // right
                 elif isinstance(node.op, ast.Mod):
                     return left % right
-            except Exception:
+            except (TypeError, ZeroDivisionError, OverflowError, ValueError):
                 return None
     if isinstance(node, ast.UnaryOp):
         operand = _eval_constant(node.operand)
@@ -71,7 +79,7 @@ def _eval_constant(node):
                     return -operand
                 elif isinstance(node.op, ast.UAdd):
                     return +operand
-            except Exception:
+            except (TypeError, OverflowError, ValueError):
                 return None
     return None
 
@@ -152,7 +160,7 @@ def _eval_safe(expression: str) -> float:
     # Block attribute access (prevents dunder traversal gadgets)
     for node in ast.walk(tree):
         if isinstance(node, ast.Attribute):
-            raise ValueError("Attribute access not allowed")
+            raise ForbiddenConstructError("Attribute access not allowed")
 
     # Check names
     for node in ast.walk(tree):
@@ -165,7 +173,7 @@ def _eval_safe(expression: str) -> float:
                 if node.func.id not in allowed:
                     raise ValueError(f"Disallowed function call: {node.func.id}")
             elif isinstance(node.func, ast.Attribute):
-                raise ValueError("Attribute access not allowed")
+                raise ForbiddenConstructError("Attribute access not allowed")
 
     code = compile(tree, "<calc>", "eval")
     result = eval(code, {"__builtins__": {}}, allowed)

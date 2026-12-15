@@ -43,7 +43,7 @@ def agent(tmp_path, monkeypatch):
         try:
             if store is not None:
                 store.close()
-        except Exception:
+        except (OSError, AttributeError, sqlite3.Error):
             pass
 
 
@@ -350,7 +350,7 @@ def test_scheduler_double_dispatch_prevented_across_concurrent_instances_unit(tm
         try:
             start.wait(timeout=3)
             results[key] = s.run_due(handler, now=1000.0)
-        except Exception as exc:
+        except (sqlite3.Error, OSError, RuntimeError) as exc:
             results[key] = ("error", type(exc).__name__, str(exc))
         finally:
             s.close()
@@ -384,7 +384,7 @@ def test_scheduler_same_instance_usable_from_worker_thread_unit(tmp_path):
         def target():
             try:
                 s.run_due(lambda j: calls.append(j["name"]), now=1000.0)
-            except Exception as exc:
+            except (sqlite3.Error, OSError, RuntimeError) as exc:
                 errors.append((type(exc).__name__, str(exc)))
 
         th = threading.Thread(target=target)

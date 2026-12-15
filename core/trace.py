@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sqlite3
 import sys
 from collections import Counter
 from collections.abc import Iterable
@@ -146,7 +147,7 @@ def main(argv=None) -> int:
         agent.orchestrator.state_store = StateStore(args.db)
     try:
         events = agent.get_execution_history(args.job_id)
-    except Exception as exc:
+    except (sqlite3.Error, OSError, ValueError, TypeError) as exc:
         print(f"ERROR: cannot read history ({type(exc).__name__}).", file=sys.stderr)
         return 1
     trace = build_trace(args.job_id, events)

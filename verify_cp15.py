@@ -81,7 +81,7 @@ check(
 try:
     agent.capabilities.get("data_statistics").validate_input({"values": ["bad"]})
     raise AssertionError("schema rejection failed")
-except Exception:
+except ValueError:
     pass
 
 # Verify complete runtime path through Agent -> Planner -> Orchestrator.

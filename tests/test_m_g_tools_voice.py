@@ -189,7 +189,16 @@ class TestCalculatorDoSBounds:
         start = time.perf_counter()
         try:
             _exec("calculator.evaluate", {"expression": expr})
-        except Exception:
+        except (
+            ValueError,
+            NameError,
+            SyntaxError,
+            TypeError,
+            ZeroDivisionError,
+            OverflowError,
+            MemoryError,
+            RecursionError,
+        ):
             pass
         elapsed = time.perf_counter() - start
         assert elapsed < max_seconds, (
@@ -256,7 +265,7 @@ class TestCalculatorHypothesisFuzz:
                 MemoryError,
             ):
                 pass  # Expected exceptions
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- fuzz-oracle any-other-type-is-failure
                 pytest.fail(f"Unexpected exception type {type(e).__name__}: {e}")
 
         test_random_expr()
@@ -314,7 +323,7 @@ class TestCalculatorHypothesisFuzz:
                 MemoryError,
             ):
                 pass
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- fuzz-oracle any-other-type-is-failure
                 pytest.fail(
                     f"Unexpected exception on expr {expr[:80]!r}: {type(e).__name__}: {e}"
                 )
@@ -562,7 +571,7 @@ class TestVoiceSTT:
             assert result.get("duration", 1.0) == 0.0
         except NotImplementedError:
             pass  # Explicit NotImplementedError is also acceptable
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- fuzz-oracle any-other-type-is-failure
             # Must be explicit about not being implemented
             assert "not implemented" in str(e).lower() or "stub" in str(e).lower()
 

@@ -146,7 +146,7 @@ def _redact_base64(match: re.Match[str]) -> str:
         return raw
     try:
         decoded = base64.b64decode(raw, validate=True).decode("utf-8", errors="strict")
-    except Exception:
+    except ValueError:
         return raw
     if _looks_like_secret_core(decoded):
         return REDACTION_PLACEHOLDER
@@ -224,7 +224,7 @@ def redact(text: Any) -> str:
     try:
         raw = text if isinstance(text, str) else str(text)
         return _redact_impl(raw)
-    except Exception:
+    except Exception:  # noqa: BLE001 -- fail-closed redaction
         return REDACTION_ERROR
 
 
@@ -249,14 +249,14 @@ def redact_value(value: Any, _depth: int = 0, max_str: int = 500) -> Any:
         if value is None or isinstance(value, (bool, int, float)):
             return value
         return f"<{type(value).__name__}>"
-    except Exception:
+    except Exception:  # noqa: BLE001 -- fail-closed redaction
         return REDACTION_ERROR
 
 
 def safe_error_message(exc: BaseException, cap: int = 500) -> tuple[str, bool]:
     try:
         raw = f"{type(exc).__name__}: {exc}"
-    except Exception:
+    except Exception:  # noqa: BLE001 -- fail-closed redaction
         return REDACTION_ERROR, True
     redacted = redact(raw)
     return redacted[:cap], redacted != raw
@@ -273,7 +273,7 @@ def redact_error_payload(
     """Build a secret-safe structured error payload for events and tool errors."""
     try:
         msg = safe_error_message(exc, cap=cap)[0]
-    except Exception:
+    except Exception:  # noqa: BLE001 -- fail-closed redaction
         msg = REDACTION_ERROR
     return {
         "error_type": type(exc).__name__,

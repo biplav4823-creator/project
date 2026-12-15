@@ -104,7 +104,7 @@ def compare(
         for task in tasks:
             try:
                 ok += 1 if check(task, strategy(task)) else 0
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 -- orchestrator/scheduler/dag/delegation/evals arbitrary-callable failure recorded+continue
                 pass
         results[label] = {
             "passed": ok,

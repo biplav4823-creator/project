@@ -114,7 +114,7 @@ def run_trial(task: EvalTask, agent_factory: Callable[[str], Any]) -> dict[str, 
                     if not status_ok
                     else "too_many_calls"
                 )
-        except Exception as exc:  # report type only; never raw text
+        except Exception as exc:  # report type only; never raw text  # noqa: BLE001 -- orchestrator/scheduler/dag/delegation/evals arbitrary-callable failure recorded+continue
             result["status"] = "harness_error"
             result["error_type"] = type(exc).__name__
             result["reason"] = "exception"

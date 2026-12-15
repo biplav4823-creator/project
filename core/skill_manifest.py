@@ -252,7 +252,7 @@ class McpAllowlist:
             raise ValueError("arguments do not match the allowlisted schema")
         try:
             result = self._transport(server, tool, dict(args))
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- skill_manifest transport normalized to McpError chain-suppressed
             self._log(server, tool, args, "error")
             raise McpError(type(exc).__name__) from None
         self._log(server, tool, args, "ok")

@@ -174,7 +174,7 @@ def _kill_process_tree(pid: int) -> None:
                 os.kill(pid, signal.SIGKILL)
             else:
                 os.killpg(pgid, signal.SIGKILL)
-    except Exception:
+    except (OSError, TypeError, ValueError):
         pass
 
 
@@ -188,15 +188,15 @@ def _reap(proc: subprocess.Popen, grace_seconds: float = 5.0) -> None:
     try:
         proc.communicate(timeout=grace_seconds)
         return
-    except Exception:
+    except (OSError, subprocess.SubprocessError, ValueError, TypeError, AttributeError):
         pass
     try:
         proc.kill()
-    except Exception:
+    except (OSError, TypeError, ValueError):
         pass
     try:
         proc.wait(timeout=grace_seconds)
-    except Exception:
+    except (OSError, subprocess.SubprocessError, ValueError, TypeError, AttributeError):
         pass
 
 
@@ -248,7 +248,7 @@ def run_python(code: str, timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS) -> s
                     import ctypes
 
                     ctypes.windll.kernel32.CloseHandle(job_handle)
-                except Exception:
+                except (OSError, AttributeError, TypeError, ValueError, OverflowError):
                     pass
                 raise
         try:
@@ -265,7 +265,7 @@ def run_python(code: str, timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS) -> s
                     import ctypes
 
                     ctypes.windll.kernel32.CloseHandle(job_handle)
-                except Exception:
+                except (OSError, AttributeError, TypeError, ValueError, OverflowError):
                     pass
 
         if len(stdout or "") > MAX_OUTPUT_BYTES:

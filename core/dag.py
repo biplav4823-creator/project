@@ -95,7 +95,7 @@ def run_dag(
                 name = running.pop(future)
                 try:
                     results[name] = {"status": "ok", "result": future.result()}
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001 -- orchestrator/scheduler/dag/delegation/evals arbitrary-callable failure recorded+continue
                     results[name] = {
                         "status": "failed",
                         "error_type": type(exc).__name__,

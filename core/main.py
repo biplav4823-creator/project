@@ -225,7 +225,7 @@ def main():
 
             print("JARVIS:", result)
 
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- REPL survive
             print("JARVIS: An error occurred:", e)
 
 

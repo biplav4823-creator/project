@@ -37,7 +37,7 @@ try:
         bool(SECRET_RE.search(short)),
         f"pattern={SECRET_RE.pattern}",
     )
-except Exception as e:
+except (ValueError, TypeError, OSError, ImportError) as e:
     check("SECRET_RE catchable", False, str(e))
 
 # ---------- V17-V3: Error payload leak ----------
@@ -76,7 +76,7 @@ try:
         sec not in str(res),
         f"run_cmd_error={str(res.get('error', ''))[:80]}",
     )
-except Exception as e:
+except (ValueError, TypeError, OSError, ImportError) as e:
     check("model_call event probe runnable", False, str(e))
 
 # ---------- V17-V4: Files path traversal ----------
@@ -94,7 +94,7 @@ try:
             try:
                 res = read_file({"path": p})
                 results.append((p, "READ", len(str(res))))
-            except Exception as e:
+            except (ValueError, TypeError, OSError) as e:
                 results.append((p, type(e).__name__, str(e)[:80]))
         has_read = any(r[1] == "READ" for r in results)
         check(
@@ -103,7 +103,7 @@ try:
     finally:
         if os.path.exists(outside_path):
             os.remove(outside_path)
-except Exception as e:
+except (ValueError, TypeError, OSError, ImportError) as e:
     check("files tool importable", False, str(e))
 
 # ---------- V17-V5: Audit integrity ----------
@@ -116,7 +116,7 @@ try:
         not hasattr(ra, "_ALLOWLISTED_PROBES"),
         f"has_allowlist={hasattr(ra, '_ALLOWLISTED_PROBES')}",
     )
-except Exception as e:
+except (ValueError, TypeError, OSError, ImportError) as e:
     check("readiness_audit importable", False, str(e))
 
 # ---------- V17-V6: Temp scripts ----------

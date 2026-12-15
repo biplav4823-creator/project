@@ -108,7 +108,7 @@ class Scheduler:
             try:
                 handler(job)
                 ok = True
-            except Exception:
+            except Exception:  # noqa: BLE001 -- orchestrator/scheduler/dag/delegation/evals arbitrary-callable failure recorded+continue
                 ok = False
             runs = job["runs"] + 1
             failures = 0 if ok else job["failures"] + 1

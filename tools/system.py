@@ -143,7 +143,13 @@ def run_cmd(arguments: dict) -> Any:
             "stderr": e.stderr,
             "success": False,
         }
-    except Exception as e:
+    except (
+        OSError,
+        subprocess.SubprocessError,
+        ValueError,
+        TypeError,
+        AttributeError,
+    ) as e:
         err_payload = redact_error_payload(e)
         return {
             "error": err_payload["message_redacted"],

@@ -227,7 +227,7 @@ class Agent:
         if re.fullmatch(r"[0-9+\-*/().%\s^]+", s):
             try:
                 return calculate(original)
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 -- agent sympy routing fall-through
                 pass
 
         # -----------------------------------------------------
@@ -250,7 +250,7 @@ class Agent:
 
             try:
                 return derivative(expression)
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 -- agent sympy routing fall-through
                 pass
 
         # -----------------------------------------------------
@@ -277,12 +277,12 @@ class Agent:
 
                 try:
                     return definite_integral(expr, "x", lower, upper)
-                except Exception:
+                except Exception:  # noqa: BLE001, S110 -- agent sympy routing fall-through
                     pass
 
             try:
                 return integral(expression)
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 -- agent sympy routing fall-through
                 pass
 
         # -----------------------------------------------------
@@ -302,7 +302,7 @@ class Agent:
 
             try:
                 return limit(expression, variable, point)
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 -- agent sympy routing fall-through
                 pass
 
         # -----------------------------------------------------
@@ -329,7 +329,7 @@ class Agent:
 
                 try:
                     return solve_equation(expression, variable)
-                except Exception:
+                except Exception:  # noqa: BLE001, S110 -- agent sympy routing fall-through
                     pass
 
         # -----------------------------------------------------
@@ -347,7 +347,7 @@ class Agent:
 
             try:
                 return factor(expression)
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 -- agent sympy routing fall-through
                 pass
 
         # -----------------------------------------------------
@@ -365,7 +365,7 @@ class Agent:
 
             try:
                 return expand(expression)
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 -- agent sympy routing fall-through
                 pass
 
         # -----------------------------------------------------
@@ -383,7 +383,7 @@ class Agent:
 
             try:
                 return simplify(expression)
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 -- agent sympy routing fall-through
                 pass
 
         # -----------------------------------------------------
@@ -401,7 +401,7 @@ class Agent:
 
             try:
                 return numerical(expression)
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 -- agent sympy routing fall-through
                 pass
 
         return None
@@ -483,7 +483,7 @@ Rules:
             if match:
                 try:
                     return json.loads(match.group(0))
-                except Exception:
+                except (ValueError, TypeError, AttributeError, IndexError):
                     pass
 
         return {"action": "answer", "tool": None, "arguments": {}}

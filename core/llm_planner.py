@@ -107,14 +107,14 @@ class LLMPlanner:
                     names.append(name)
                 if len(names) >= self._catalog_limit:
                     break
-        except Exception:
+        except (KeyError, AttributeError, TypeError):
             return []
         return names
 
     def _describe(self, capabilities: Any, name: str) -> str:
         try:
             return _clean(getattr(capabilities.get(name), "description", ""))
-        except Exception:
+        except (KeyError, AttributeError, TypeError):
             return ""
 
     def _choose(self, description: str, pool: list[str], capabilities: Any):
@@ -129,7 +129,7 @@ class LLMPlanner:
         )
         try:
             reply = self._ask_fn()(prompt)
-        except Exception:
+        except Exception:  # noqa: BLE001 -- planner keyword fallback
             return None, "llm_unavailable"
 
         name = self._parse(reply)

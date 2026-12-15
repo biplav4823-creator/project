@@ -162,7 +162,7 @@ def reconcile(
 def _operator() -> str:
     try:
         return getpass.getuser()
-    except Exception:
+    except (OSError, KeyError, ImportError):
         return "unknown"
 
 

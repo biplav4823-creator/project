@@ -64,7 +64,7 @@ def listen():
         print("JARVIS: Speech recognition service is unavailable.")
         return ""
 
-    except Exception as e:
+    except (OSError, AttributeError, ValueError, ImportError) as e:
         print("Microphone error:", e)
         return ""
 
@@ -124,7 +124,15 @@ def safe_calculate(expression):
 
         return evaluate(tree)
 
-    except Exception:
+    except (
+        SyntaxError,
+        ValueError,
+        TypeError,
+        ZeroDivisionError,
+        OverflowError,
+        RecursionError,
+        MemoryError,
+    ):
         return None
 
 
@@ -173,7 +181,7 @@ def open_application(name):
 
         return True
 
-    except Exception as e:
+    except (OSError, ValueError) as e:
         print("Could not open application:", e)
 
         return False
@@ -350,7 +358,7 @@ def ask_ollama(user_message):
                 + "\n".join(models[:80])
                 + (f"\n...and {len(models) - 80} more." if len(models) > 80 else "")
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- jarvis UI conversion
             return f"Could not load OmniRoute models: {type(exc).__name__}: {exc}"
 
     model_prefixes = ("/model ", "use model ")
@@ -361,7 +369,7 @@ def ask_ollama(user_message):
                 if set_active_model(model_id):
                     return f"Model changed to {model_id}"
                 return "Model ID not found in the OmniRoute catalog."
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 -- jarvis UI conversion
                 return f"Could not change model: {type(exc).__name__}: {exc}"
 
     conversation.append({"role": "user", "content": user_message})
@@ -393,7 +401,7 @@ IMPORTANT RULES:
         answer = ask_messages(messages, ollama_url=OLLAMA_URL, ollama_model=MODEL)
         conversation.append({"role": "assistant", "content": answer})
         return answer
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 -- jarvis UI conversion
         print("AI provider error:", type(exc).__name__, str(exc))
         return "I could not get a response from OmniRoute or Ollama. Check the provider connection and API key."
 

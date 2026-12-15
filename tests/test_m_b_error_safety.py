@@ -121,7 +121,7 @@ def test_sink_sweep_10_plus_origins(tmp_path, monkeypatch):
                     llm._ask_ollama(
                         [{"role": "user", "content": "hi"}], "http://127.0.0.1:1", "m"
                     )
-                except Exception:
+                except RuntimeError:
                     pass
 
             # 2. core.llm._ask_omniroute
@@ -130,7 +130,7 @@ def test_sink_sweep_10_plus_origins(tmp_path, monkeypatch):
             ):
                 try:
                     llm._ask_omniroute([{"role": "user", "content": "hi"}], "m")
-                except Exception:
+                except RuntimeError:
                     pass
 
             # 3. core.llm.ask_messages (both fail)
@@ -142,7 +142,7 @@ def test_sink_sweep_10_plus_origins(tmp_path, monkeypatch):
             ):
                 try:
                     llm.ask_messages([{"role": "user", "content": "hi"}])
-                except Exception as e:
+                except RuntimeError as e:
                     sinks.append(str(e))
             llm.set_model_event_callback(None)
 
