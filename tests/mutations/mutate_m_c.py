@@ -16,8 +16,8 @@ MUTATIONS = [
     ),
     (
         "bypass_toctou_handle_check",
-        "def _verify_handle_within_roots(file_obj: Any, roots: list[pathlib.Path]) -> None:\n    if os.name != \"nt\":",
-        "def _verify_handle_within_roots(file_obj: Any, roots: list[pathlib.Path]) -> None:\n    return\n    if os.name != \"nt\":",
+        "def _verify_handle_within_roots(\n    file_obj: Any,\n    roots: list[pathlib.Path],\n    expected_resolved: pathlib.Path | None = None,\n) -> None:\n    if os.name != \"nt\":",
+        "def _verify_handle_within_roots(\n    file_obj: Any,\n    roots: list[pathlib.Path],\n    expected_resolved: pathlib.Path | None = None,\n) -> None:\n    return\n    if os.name != \"nt\":",
     ),
 ]
 
