@@ -15,7 +15,11 @@ def _records(rows):
 
 
 def _finite_number(value):
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value))
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(float(value))
+    )
 
 
 def csv_parse(text):
@@ -115,11 +119,13 @@ def data_validate(rows, schema):
 
             if value is None or value == "":
                 if required:
-                    errors.append({
-                        "row": index,
-                        "column": column,
-                        "error": "missing_required_value",
-                    })
+                    errors.append(
+                        {
+                            "row": index,
+                            "column": column,
+                            "error": "missing_required_value",
+                        }
+                    )
                 continue
 
             valid = True
@@ -136,13 +142,15 @@ def data_validate(rows, schema):
                 valid = type(value).__name__ == expected_type
 
             if not valid:
-                errors.append({
-                    "row": index,
-                    "column": column,
-                    "error": "invalid_type",
-                    "expected": expected_type,
-                    "actual": type(value).__name__,
-                })
+                errors.append(
+                    {
+                        "row": index,
+                        "column": column,
+                        "error": "invalid_type",
+                        "expected": expected_type,
+                        "actual": type(value).__name__,
+                    }
+                )
 
     return {
         "valid": not errors,
@@ -170,30 +178,21 @@ def data_transform(rows, operations):
             columns = operation.get("columns", [])
             if not isinstance(columns, list):
                 raise TypeError("select columns must be a list.")
-            result = [
-                {column: row.get(column) for column in columns}
-                for row in result
-            ]
+            result = [{column: row.get(column) for column in columns} for row in result]
 
         elif action == "rename":
             mapping = operation.get("mapping", {})
             if not isinstance(mapping, dict):
                 raise TypeError("rename mapping must be a dictionary.")
             result = [
-                {
-                    mapping.get(column, column): value
-                    for column, value in row.items()
-                }
+                {mapping.get(column, column): value for column, value in row.items()}
                 for row in result
             ]
 
         elif action == "filter_equals":
             column = operation.get("column")
             value = operation.get("value")
-            result = [
-                row for row in result
-                if row.get(column) == value
-            ]
+            result = [row for row in result if row.get(column) == value]
 
         elif action == "drop_nulls":
             columns = operation.get("columns")
@@ -201,10 +200,10 @@ def data_transform(rows, operations):
                 columns = list(result[0].keys()) if result else []
 
             result = [
-                row for row in result
+                row
+                for row in result
                 if all(
-                    row.get(column) is not None
-                    and row.get(column) != ""
+                    row.get(column) is not None and row.get(column) != ""
                     for column in columns
                 )
             ]
@@ -232,10 +231,7 @@ def data_aggregate(rows, group_by, aggregations):
     output = []
 
     for key, group in groups.items():
-        result = {
-            column: value
-            for column, value in zip(group_by, key)
-        }
+        result = {column: value for column, value in zip(group_by, key)}
 
         for output_name, spec in aggregations.items():
             if not isinstance(spec, dict):
@@ -245,9 +241,7 @@ def data_aggregate(rows, group_by, aggregations):
             operation = spec.get("operation")
 
             values = [
-                row.get(column)
-                for row in group
-                if _finite_number(row.get(column))
+                row.get(column) for row in group if _finite_number(row.get(column))
             ]
 
             if operation == "count":
@@ -257,9 +251,7 @@ def data_aggregate(rows, group_by, aggregations):
             elif operation == "mean":
                 result[output_name] = sum(values) / len(values) if values else None
             else:
-                raise ValueError(
-                    f"Unsupported aggregation operation: {operation}"
-                )
+                raise ValueError(f"Unsupported aggregation operation: {operation}")
 
         output.append(result)
 

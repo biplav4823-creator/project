@@ -7,6 +7,7 @@ database; reports pass@1, pass^k (all k trials pass) and false-success rate
 
 Offline and deterministic: no LLM or network access is required.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -106,8 +107,10 @@ def run_trial(task: EvalTask, agent_factory: Callable[[str], Any]) -> Dict[str, 
             result["passed"] = end_state_ok and status_ok and calls_ok
             if not result["passed"]:
                 result["reason"] = (
-                    "end_state_mismatch" if not end_state_ok
-                    else "unexpected_status" if not status_ok
+                    "end_state_mismatch"
+                    if not end_state_ok
+                    else "unexpected_status"
+                    if not status_ok
                     else "too_many_calls"
                 )
         except Exception as exc:  # report type only; never raw text
@@ -163,10 +166,13 @@ def run_suite(
             "pass_at_1": round(passes / total, 4) if total else 0.0,
             "pass_hat_k": round(
                 sum(1 for t in per_task if t["pass_hat_k"]) / n_tasks, 4
-            ) if n_tasks else 0.0,
+            )
+            if n_tasks
+            else 0.0,
             "false_success_rate": round(false_successes / total, 4) if total else 0.0,
             "median_trial_seconds": round(statistics.median(latencies), 4)
-            if latencies else 0.0,
+            if latencies
+            else 0.0,
         },
     }
 
@@ -222,8 +228,14 @@ def _task_idempotent_retry() -> Trial:
         return "5"
 
     return Trial(
-        tools=[ToolSpec("calculate", "Evaluate arithmetic expressions",
-                        calculate, idempotent=True)],
+        tools=[
+            ToolSpec(
+                "calculate",
+                "Evaluate arithmetic expressions",
+                calculate,
+                idempotent=True,
+            )
+        ],
         check=lambda s, t: t.outputs == ["5"] and t.calls.get("calculate") == 2,
     )
 

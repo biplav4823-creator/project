@@ -1,4 +1,3 @@
-
 import sys
 
 from core.agent import Agent
@@ -65,9 +64,7 @@ def cp11_independent():
 
 def cp11_dependency():
     agent = create_agent()
-    state = agent.run(
-        "calculate 25 + 15 and then multiply the result by 2"
-    )
+    state = agent.run("calculate 25 + 15 and then multiply the result by 2")
 
     assert state.status == "completed", state
     assert state.completed_steps == [1, 2], state
@@ -90,20 +87,29 @@ def reference_resolution():
         }
     ]
 
-    assert orch._resolve_references(
-        "calculate $step1.result + 2",
-        previous,
-    ) == "calculate 40 + 2"
+    assert (
+        orch._resolve_references(
+            "calculate $step1.result + 2",
+            previous,
+        )
+        == "calculate 40 + 2"
+    )
 
-    assert orch._resolve_references(
-        "calculate the previous result + 2",
-        previous,
-    ) == "calculate 40 + 2"
+    assert (
+        orch._resolve_references(
+            "calculate the previous result + 2",
+            previous,
+        )
+        == "calculate 40 + 2"
+    )
 
-    assert orch._resolve_references(
-        "calculate the result + 2",
-        previous,
-    ) == "calculate 40 + 2"
+    assert (
+        orch._resolve_references(
+            "calculate the result + 2",
+            previous,
+        )
+        == "calculate 40 + 2"
+    )
 
 
 def discovery():
@@ -122,10 +128,13 @@ def discovery():
         assert matches, (query, matches)
         assert matches[0].name == expected, (query, [m.name for m in matches])
 
-    assert agent.capabilities.discover(
-        "tell me a story about a dragon",
-        limit=3,
-    ) == []
+    assert (
+        agent.capabilities.discover(
+            "tell me a story about a dragon",
+            limit=3,
+        )
+        == []
+    )
 
 
 def contracts():
@@ -133,13 +142,33 @@ def contracts():
 
     names = agent.capabilities.list()
 
-    expected = {"calculate","definite_integral","derivative","expand","factor","integral","limit","matrix_determinant","matrix_inverse","matrix_rank","nth_derivative","numerical","run_python","series","simplify","solve_equation","solve_system"}; assert expected.issubset(set(names)), sorted(expected - set(names))
+    expected = {
+        "calculate",
+        "definite_integral",
+        "derivative",
+        "expand",
+        "factor",
+        "integral",
+        "limit",
+        "matrix_determinant",
+        "matrix_inverse",
+        "matrix_rank",
+        "nth_derivative",
+        "numerical",
+        "run_python",
+        "series",
+        "simplify",
+        "solve_equation",
+        "solve_system",
+    }
+    assert expected.issubset(set(names)), sorted(expected - set(names))
 
     for name in names:
         capability = agent.capabilities.get(name)
 
         assert capability.input_schema.get("type") == "object", name
-        if name in expected: assert capability.output_schema.get("type") == "string", name
+        if name in expected:
+            assert capability.output_schema.get("type") == "string", name
 
 
 def schema_rejection():

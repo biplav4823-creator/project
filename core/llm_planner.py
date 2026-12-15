@@ -6,6 +6,7 @@ were discovered, pick one LOW-RISK capability from the registered catalog.
 Every reply is validated against that pool; anything else is ignored. Any LLM
 failure falls back to the keyword plan. Off by default (JARVIS_LLM_PLANNER=1).
 """
+
 from __future__ import annotations
 
 import json
@@ -73,7 +74,9 @@ class LLMPlanner:
                 mode, pool = "catalog", self._low_risk_catalog(capabilities)
             if not pool:
                 continue
-            choice, outcome = self._choose(step.get("description", ""), pool, capabilities)
+            choice, outcome = self._choose(
+                step.get("description", ""), pool, capabilities
+            )
             if choice and choice != step.get("capability"):
                 step["capability"] = choice
                 skill_for = getattr(self._base, "_skill_for", None)
@@ -84,7 +87,12 @@ class LLMPlanner:
             elif choice:
                 outcome = "unchanged"
             self.decisions.append(
-                {"step_id": step.get("id"), "mode": mode, "choice": choice, "outcome": outcome}
+                {
+                    "step_id": step.get("id"),
+                    "mode": mode,
+                    "choice": choice,
+                    "outcome": outcome,
+                }
             )
         return plan
 

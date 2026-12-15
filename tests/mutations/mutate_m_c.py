@@ -1,5 +1,6 @@
 #!/usr/bin/env python
 """R5 Mutation proof for M-C (path traversal)."""
+
 import pathlib
 import subprocess
 import sys
@@ -11,13 +12,13 @@ ORIG = TARGET.read_text(encoding="utf-8")
 MUTATIONS = [
     (
         "bypass_root_containment",
-        "    if not _is_within_roots(resolved, roots):\n        raise PermissionError(redact(f\"Path outside allowed roots: {raw}\"))",
-        "    if False:\n        raise PermissionError(\"disabled\")",
+        '    if not _is_within_roots(resolved, roots):\n        raise PermissionError(redact(f"Path outside allowed roots: {raw}"))',
+        '    if False:\n        raise PermissionError("disabled")',
     ),
     (
         "bypass_toctou_handle_check",
-        "def _verify_handle_within_roots(\n    file_obj: Any,\n    roots: list[pathlib.Path],\n    expected_resolved: pathlib.Path | None = None,\n) -> None:\n    if os.name != \"nt\":",
-        "def _verify_handle_within_roots(\n    file_obj: Any,\n    roots: list[pathlib.Path],\n    expected_resolved: pathlib.Path | None = None,\n) -> None:\n    return\n    if os.name != \"nt\":",
+        'def _verify_handle_within_roots(\n    file_obj: Any,\n    roots: list[pathlib.Path],\n    expected_resolved: pathlib.Path | None = None,\n) -> None:\n    if os.name != "nt":',
+        'def _verify_handle_within_roots(\n    file_obj: Any,\n    roots: list[pathlib.Path],\n    expected_resolved: pathlib.Path | None = None,\n) -> None:\n    return\n    if os.name != "nt":',
     ),
 ]
 
@@ -27,7 +28,16 @@ try:
         assert old in ORIG, f"Target not found for {name}"
         TARGET.write_text(ORIG.replace(old, new, 1), encoding="utf-8")
         res = subprocess.run(
-            [sys.executable, "-B", "-m", "pytest", "tests/test_m_c_path_traversal.py", "-q", "-p", "no:randomly"],
+            [
+                sys.executable,
+                "-B",
+                "-m",
+                "pytest",
+                "tests/test_m_c_path_traversal.py",
+                "-q",
+                "-p",
+                "no:randomly",
+            ],
             cwd=ROOT,
             capture_output=True,
             text=True,

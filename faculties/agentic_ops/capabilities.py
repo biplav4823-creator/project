@@ -38,13 +38,9 @@ def plan_validate(steps):
             continue
         for dep in depends:
             if dep not in known:
-                errors.append(
-                    f"Step {step.get('id')} depends on unknown step {dep}."
-                )
+                errors.append(f"Step {step.get('id')} depends on unknown step {dep}.")
             if dep == step.get("id"):
-                errors.append(
-                    f"Step {step.get('id')} cannot depend on itself."
-                )
+                errors.append(f"Step {step.get('id')} cannot depend on itself.")
     return {
         "valid": not errors,
         "step_count": len(steps),
@@ -63,16 +59,8 @@ def dependency_inspect(steps):
         dependencies[step_id] = deps
         for dep in deps:
             dependents.setdefault(dep, []).append(step_id)
-    roots = [
-        step_id
-        for step_id, deps in dependencies.items()
-        if not deps
-    ]
-    leaves = [
-        step_id
-        for step_id, children in dependents.items()
-        if not children
-    ]
+    roots = [step_id for step_id, deps in dependencies.items() if not deps]
+    leaves = [step_id for step_id, children in dependents.items() if not children]
     return {
         "dependencies": dependencies,
         "dependents": dependents,

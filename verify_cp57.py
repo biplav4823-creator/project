@@ -1,4 +1,5 @@
 """CP-57: secret broker."""
+
 import unittest
 
 from core.vault import SecretBroker, SecretUnavailable

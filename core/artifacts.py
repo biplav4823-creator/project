@@ -1,4 +1,5 @@
 """CP-56: content-addressed artifact store with provenance and integrity checks."""
+
 from __future__ import annotations
 
 import hashlib
@@ -92,8 +93,13 @@ class ArtifactStore:
             meta["produced_by"].append(entry)
             meta["parents"] = sorted(set(meta["parents"]) | set(parent_ids))
         else:
-            meta = {"id": aid, "kind": kind, "size": len(data),
-                    "parents": parent_ids, "produced_by": [entry]}
+            meta = {
+                "id": aid,
+                "kind": kind,
+                "size": len(data),
+                "parents": parent_ids,
+                "produced_by": [entry],
+            }
         self._atomic_write(meta_path, json.dumps(meta, sort_keys=True).encode("utf-8"))
         return aid
 
@@ -136,8 +142,11 @@ class ArtifactStore:
         return seen
 
     def list(self, kind: Optional[str] = None) -> List[str]:
-        ids = sorted(f[:-5] for f in os.listdir(os.path.join(self._root, "meta"))
-                     if f.endswith(".json"))
+        ids = sorted(
+            f[:-5]
+            for f in os.listdir(os.path.join(self._root, "meta"))
+            if f.endswith(".json")
+        )
         if kind is None:
             return ids
         return [i for i in ids if self._read_meta(i)["kind"] == kind]

@@ -4,6 +4,7 @@ Tasks run when all dependencies succeeded; independent branches run in
 parallel on a bounded worker pool. A failed task causes its descendants to be
 skipped. Only exception TYPES are reported (no raw messages).
 """
+
 from __future__ import annotations
 
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
@@ -25,8 +26,12 @@ def validate(tasks: Dict[str, Task]) -> None:
     for name, spec in tasks.items():
         if not isinstance(name, str) or not name:
             raise DagError("task names must be non-empty strings")
-        if not (isinstance(spec, tuple) and len(spec) == 2 and callable(spec[0])
-                and isinstance(spec[1], list)):
+        if not (
+            isinstance(spec, tuple)
+            and len(spec) == 2
+            and callable(spec[0])
+            and isinstance(spec[1], list)
+        ):
             raise DagError(f"task {name!r} must be (callable, [deps])")
         for dep in spec[1]:
             if dep not in tasks:
@@ -56,8 +61,10 @@ def run_dag(
         while changed:
             changed = False
             for name in sorted(pending):
-                if any(results.get(d, {}).get("status") in ("failed", "skipped")
-                       for d in tasks[name][1]):
+                if any(
+                    results.get(d, {}).get("status") in ("failed", "skipped")
+                    for d in tasks[name][1]
+                ):
                     results[name] = {"status": "skipped", "reason": "dependency_failed"}
                     pending.discard(name)
                     changed = True
@@ -70,7 +77,8 @@ def run_dag(
                     results[name] = {"status": "skipped", "reason": "fail_fast"}
                 pending.clear()
             ready = sorted(
-                n for n in pending
+                n
+                for n in pending
                 if all(results.get(d, {}).get("status") == "ok" for d in tasks[n][1])
             )
             for name in ready:
@@ -87,7 +95,10 @@ def run_dag(
                 try:
                     results[name] = {"status": "ok", "result": future.result()}
                 except Exception as exc:
-                    results[name] = {"status": "failed", "error_type": type(exc).__name__}
+                    results[name] = {
+                        "status": "failed",
+                        "error_type": type(exc).__name__,
+                    }
                     if fail_fast:
                         stop = True
     return results

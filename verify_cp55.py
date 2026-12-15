@@ -1,4 +1,5 @@
 """CP-55: DAG execution."""
+
 import threading
 import time
 import unittest
@@ -62,16 +63,25 @@ class DagTests(unittest.TestCase):
         def boom(i):
             raise RuntimeError("x")
 
-        tasks = {"bad": (boom, []), "late": (lambda i: 1, ["bad"]),
-                 "other": (lambda i: 1, ["other_dep"]), "other_dep": (lambda i: 1, [])}
+        tasks = {
+            "bad": (boom, []),
+            "late": (lambda i: 1, ["bad"]),
+            "other": (lambda i: 1, ["other_dep"]),
+            "other_dep": (lambda i: 1, []),
+        }
         out = run_dag(tasks, max_workers=1, fail_fast=True)
         self.assertEqual(out["late"]["status"], "skipped")
 
     def test_validation_errors(self):
         f = lambda i: 1
-        for bad in ({}, {"a": (f, ["ghost"])}, {"a": (f, ["a"])},
-                    {"a": (f, ["b"]), "b": (f, ["a"])}, {"a": (f, "b")},
-                    {"a": ("notcallable", [])}):
+        for bad in (
+            {},
+            {"a": (f, ["ghost"])},
+            {"a": (f, ["a"])},
+            {"a": (f, ["b"]), "b": (f, ["a"])},
+            {"a": (f, "b")},
+            {"a": ("notcallable", [])},
+        ):
             with self.assertRaises(DagError, msg=str(bad)):
                 run_dag(bad)
         with self.assertRaises(DagError):

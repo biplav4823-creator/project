@@ -27,7 +27,6 @@ from faculties.agentic_ops import register_agentic_ops
 from faculties.data_engineering import register_data_engineering
 
 
-
 class RegisteredSkill(Skill):
     def __init__(self, spec):
         self.spec = spec
@@ -42,53 +41,33 @@ def create_agent():
     # ========================================================
 
     agent.register_tool(
-        "calculate",
-        "Evaluate a mathematical expression using SymPy.",
-        calculate
+        "calculate", "Evaluate a mathematical expression using SymPy.", calculate
     )
 
     agent.register_tool(
-        "derivative",
-        "Calculate the derivative of an expression.",
-        derivative
+        "derivative", "Calculate the derivative of an expression.", derivative
     )
 
     agent.register_tool(
         "nth_derivative",
         "Calculate the nth derivative of an expression.",
-        nth_derivative
+        nth_derivative,
     )
 
-    agent.register_tool(
-        "integral",
-        "Calculate an indefinite integral.",
-        integral
-    )
+    agent.register_tool("integral", "Calculate an indefinite integral.", integral)
 
     agent.register_tool(
-        "definite_integral",
-        "Calculate a definite integral.",
-        definite_integral
+        "definite_integral", "Calculate a definite integral.", definite_integral
     )
 
-    agent.register_tool(
-        "limit",
-        "Calculate a mathematical limit.",
-        limit
-    )
+    agent.register_tool("limit", "Calculate a mathematical limit.", limit)
 
-    agent.register_tool(
-        "series",
-        "Calculate a Taylor or Maclaurin series.",
-        series
-    )
+    agent.register_tool("series", "Calculate a Taylor or Maclaurin series.", series)
 
     agent.register_tool(
         "solve_equation",
         "Solve an algebraic equation.",
-        lambda expression, variable="x": str(
-            solve_equation(expression, variable)
-        ),
+        lambda expression, variable="x": str(solve_equation(expression, variable)),
     )
 
     agent.register_tool(
@@ -102,47 +81,25 @@ def create_agent():
         ),
     )
 
-    agent.register_tool(
-        "factor",
-        "Factor an algebraic expression.",
-        factor
-    )
+    agent.register_tool("factor", "Factor an algebraic expression.", factor)
 
-    agent.register_tool(
-        "expand",
-        "Expand an algebraic expression.",
-        expand
-    )
+    agent.register_tool("expand", "Expand an algebraic expression.", expand)
 
-    agent.register_tool(
-        "simplify",
-        "Simplify an algebraic expression.",
-        simplify
-    )
+    agent.register_tool("simplify", "Simplify an algebraic expression.", simplify)
 
-    agent.register_tool(
-        "numerical",
-        "Calculate a numerical approximation.",
-        numerical
-    )
+    agent.register_tool("numerical", "Calculate a numerical approximation.", numerical)
 
     agent.register_tool(
         "matrix_determinant",
         "Calculate the determinant of a matrix.",
-        matrix_determinant
+        matrix_determinant,
     )
 
     agent.register_tool(
-        "matrix_inverse",
-        "Calculate the inverse of a matrix.",
-        matrix_inverse
+        "matrix_inverse", "Calculate the inverse of a matrix.", matrix_inverse
     )
 
-    agent.register_tool(
-        "matrix_rank",
-        "Calculate the rank of a matrix.",
-        matrix_rank
-    )
+    agent.register_tool("matrix_rank", "Calculate the rank of a matrix.", matrix_rank)
 
     # ========================================================
     # PYTHON / DATA SCIENCE
@@ -152,7 +109,7 @@ def create_agent():
         "run_python",
         "Execute Python code for scientific computing, NumPy, "
         "Pandas, SymPy, statistics and data analysis.",
-        run_python
+        run_python,
     )
 
     # ========================================================
@@ -168,33 +125,60 @@ def create_agent():
 
     skill_groups = {
         "mathematics": (
-            "calculate", "derivative", "nth_derivative", "integral",
-            "definite_integral", "limit", "series", "solve_equation",
-            "solve_system", "factor", "expand", "simplify", "numerical",
-            "matrix_determinant", "matrix_inverse", "matrix_rank",
+            "calculate",
+            "derivative",
+            "nth_derivative",
+            "integral",
+            "definite_integral",
+            "limit",
+            "series",
+            "solve_equation",
+            "solve_system",
+            "factor",
+            "expand",
+            "simplify",
+            "numerical",
+            "matrix_determinant",
+            "matrix_inverse",
+            "matrix_rank",
         ),
         "data_science": (
-            "data_statistics", "data_correlation",
-            "linear_regression", "dataset_profile",
+            "data_statistics",
+            "data_correlation",
+            "linear_regression",
+            "dataset_profile",
         ),
         "data_engineering": (
-            "csv_parse", "csv_serialize", "schema_inspect",
-            "data_validate", "data_transform", "data_aggregate",
+            "csv_parse",
+            "csv_serialize",
+            "schema_inspect",
+            "data_validate",
+            "data_transform",
+            "data_aggregate",
         ),
         "generative_ai": (
-            "prompt_construct", "text_generate", "text_summarize",
-            "text_extract", "text_classify", "text_transform",
+            "prompt_construct",
+            "text_generate",
+            "text_summarize",
+            "text_extract",
+            "text_classify",
+            "text_transform",
         ),
         "agentic_operations": (
-            "job_inspect", "plan_validate", "dependency_inspect",
-            "retry_policy", "execution_summary", "operational_diagnose",
+            "job_inspect",
+            "plan_validate",
+            "dependency_inspect",
+            "retry_policy",
+            "execution_summary",
+            "operational_diagnose",
         ),
         "python_execution": ("run_python",),
     }
 
     for name, capabilities in skill_groups.items():
         available = tuple(
-            capability for capability in capabilities
+            capability
+            for capability in capabilities
             if agent.capabilities.has(capability)
         )
         if available:
@@ -219,7 +203,6 @@ def main():
     print("Type 'exit' to quit.")
 
     while True:
-
         try:
             user_input = input("\nYou: ").strip()
 
@@ -231,11 +214,7 @@ def main():
             print("\nJARVIS: Goodbye.")
             break
 
-        if user_input.lower() in {
-            "exit",
-            "quit",
-            "goodbye"
-        }:
+        if user_input.lower() in {"exit", "quit", "goodbye"}:
             print("JARVIS: Goodbye.")
             break
 
@@ -248,11 +227,7 @@ def main():
             print("JARVIS:", result)
 
         except Exception as e:
-
-            print(
-                "JARVIS: An error occurred:",
-                e
-            )
+            print("JARVIS: An error occurred:", e)
 
 
 if __name__ == "__main__":

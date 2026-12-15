@@ -47,7 +47,9 @@ is_textish = _encoding.is_textish
 
 
 def tracked_files():
-    proc = subprocess.run(["git", "ls-files"], capture_output=True, text=True, check=True)
+    proc = subprocess.run(
+        ["git", "ls-files"], capture_output=True, text=True, check=True
+    )
     return [line for line in proc.stdout.splitlines() if line]
 
 
@@ -85,14 +87,18 @@ def test_env_example_covers_code_env_vars():
     keys, lines = env_example_keys()
     found = code_env_vars()
     missing = sorted(set(found) - set(keys))
-    assert not missing, "env vars read by code but absent from .env.example: " + ", ".join(missing)
+    assert not missing, (
+        "env vars read by code but absent from .env.example: " + ", ".join(missing)
+    )
     # comment per var: each key line preceded within 3 lines by a # comment
     bad_comment = []
     for name, (number, _value) in keys.items():
-        window = lines[max(0, number - 4):number - 1]
+        window = lines[max(0, number - 4) : number - 1]
         if not any(l.strip().startswith("#") for l in window):
             bad_comment.append(name)
-    assert not bad_comment, ".env.example keys lacking a preceding comment: " + ", ".join(bad_comment)
+    assert not bad_comment, (
+        ".env.example keys lacking a preceding comment: " + ", ".join(bad_comment)
+    )
     # no placeholder secret values
     bad_value = []
     for name, (number, value) in keys.items():
@@ -102,7 +108,9 @@ def test_env_example_covers_code_env_vars():
             continue
         if not any(tok in low for tok in PLACEHOLDER_OK):
             bad_value.append((name, number, v))
-    assert not bad_value, ".env.example keys with non-empty non-placeholder values: " + repr(bad_value)
+    assert not bad_value, (
+        ".env.example keys with non-empty non-placeholder values: " + repr(bad_value)
+    )
 
 
 def doc_candidates():
@@ -187,6 +195,10 @@ def test_constraints_pin_every_direct_requirement():
             if dep:
                 direct.add(dep)
     unpinned = sorted(d for d in direct if d not in pins)
-    assert not unpinned, "direct deps not pinned in constraints.txt: " + ", ".join(unpinned)
+    assert not unpinned, "direct deps not pinned in constraints.txt: " + ", ".join(
+        unpinned
+    )
     for name, version in pins.items():
-        assert re.fullmatch(r"[A-Za-z0-9_.+!-]+", version), "constraint not pinned: " + name + "==" + version
+        assert re.fullmatch(r"[A-Za-z0-9_.+!-]+", version), (
+            "constraint not pinned: " + name + "==" + version
+        )

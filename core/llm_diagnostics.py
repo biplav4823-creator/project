@@ -88,14 +88,14 @@ def _transport_failure(provider, url, exc, **extra):
         detail = "The request timed out."
     elif isinstance(exc, requests.ConnectionError):
         status = "unreachable"
-        detail = "Cannot connect. Check that the service is running and the URL is correct."
+        detail = (
+            "Cannot connect. Check that the service is running and the URL is correct."
+        )
     else:
         status = "request_error"
         detail = "The request failed. Check the service configuration and logs."
 
-    return _result(
-        provider, url, status, False, detail, **extra
-    )
+    return _result(provider, url, status, False, detail, **extra)
 
 
 def _http_failure(provider, url, status_code, api_key_configured=False):
@@ -106,12 +106,18 @@ def _http_failure(provider, url, status_code, api_key_configured=False):
     if status_code in (401, 403):
         if provider == "omniroute" and not api_key_configured:
             return _result(
-                provider, url, "authentication_required", True,
+                provider,
+                url,
+                "authentication_required",
+                True,
                 "The endpoint is reachable but requires credentials.",
                 **extra,
             )
         return _result(
-            provider, url, "authentication_rejected", True,
+            provider,
+            url,
+            "authentication_rejected",
+            True,
             "The endpoint is reachable but rejected the credentials or permissions.",
             **extra,
         )
@@ -126,9 +132,7 @@ def _http_failure(provider, url, status_code, api_key_configured=False):
         status = "http_error"
         detail = "The service returned an unsuccessful HTTP status."
 
-    return _result(
-        provider, url, status, True, detail, **extra
-    )
+    return _result(provider, url, status, True, detail, **extra)
 
 
 def _extract_names(payload, collection_key, name_key):
@@ -139,30 +143,34 @@ def _extract_names(payload, collection_key, name_key):
     if not isinstance(items, list):
         return None
 
-    names = sorted({
-        item[name_key]
-        for item in items
-        if isinstance(item, dict)
-        and isinstance(item.get(name_key), str)
-        and item[name_key].strip()
-    })
+    names = sorted(
+        {
+            item[name_key]
+            for item in items
+            if isinstance(item, dict)
+            and isinstance(item.get(name_key), str)
+            and item[name_key].strip()
+        }
+    )
     return names
 
 
 def probe_omniroute(base_url=None, api_key=None, timeout=4):
     """Probe the configured OpenAI-compatible model catalog without running a model."""
-    base_url = (
-        OMNIROUTE_BASE_URL if base_url is None else str(base_url)
-    ).rstrip("/")
+    base_url = (OMNIROUTE_BASE_URL if base_url is None else str(base_url)).rstrip("/")
     api_key = (
         os.getenv("OMNIROUTE_API_KEY", "").strip()
-        if api_key is None else str(api_key).strip()
+        if api_key is None
+        else str(api_key).strip()
     )
 
     common = {"api_key_configured": bool(api_key)}
     if not _valid_url(base_url):
         return _result(
-            "omniroute", base_url, "invalid_configuration", False,
+            "omniroute",
+            base_url,
+            "invalid_configuration",
+            False,
             "Configure a valid HTTP(S) gateway base URL.",
             **common,
         )
@@ -183,36 +191,49 @@ def probe_omniroute(base_url=None, api_key=None, timeout=4):
 
     status_code = response.status_code
     if not 200 <= status_code < 300:
-        return _http_failure(
-            "omniroute", url, status_code, bool(api_key)
-        )
+        return _http_failure("omniroute", url, status_code, bool(api_key))
 
     _size = _response_size(response)
     if _size > MAX_RESPONSE_BYTES:
         return _result(
-            "omniroute", url, "invalid_response", True,
+            "omniroute",
+            url,
+            "invalid_response",
+            True,
             f"Provider response exceeded size cap ({_size} bytes).",
-            http_status=status_code, **common,
+            http_status=status_code,
+            **common,
         )
     try:
         payload = response.json()
     except ValueError:
         return _result(
-            "omniroute", url, "invalid_response", True,
+            "omniroute",
+            url,
+            "invalid_response",
+            True,
             "The model catalog returned invalid JSON.",
-            http_status=status_code, **common,
+            http_status=status_code,
+            **common,
         )
 
     models = _extract_names(payload, "data", "id")
     if models is None:
         return _result(
-            "omniroute", url, "invalid_response", True,
+            "omniroute",
+            url,
+            "invalid_response",
+            True,
             "The response did not contain the expected model catalog.",
-            http_status=status_code, **common,
+            http_status=status_code,
+            **common,
         )
 
     return _result(
-        "omniroute", url, "ready", True,
+        "omniroute",
+        url,
+        "ready",
+        True,
         "The model catalog responded successfully.",
         http_status=status_code,
         model_count=len(models),
@@ -227,7 +248,10 @@ def probe_ollama(base_url=None, timeout=4):
 
     if not _valid_url(base_url):
         return _result(
-            "ollama", base_url, "invalid_configuration", False,
+            "ollama",
+            base_url,
+            "invalid_configuration",
+            False,
             "Configure a valid HTTP(S) Ollama base URL.",
         )
 
@@ -254,7 +278,10 @@ def probe_ollama(base_url=None, timeout=4):
     _size = _response_size(response)
     if _size > MAX_RESPONSE_BYTES:
         return _result(
-            "ollama", url, "invalid_response", True,
+            "ollama",
+            url,
+            "invalid_response",
+            True,
             f"Provider response exceeded size cap ({_size} bytes).",
             http_status=status_code,
         )
@@ -262,7 +289,10 @@ def probe_ollama(base_url=None, timeout=4):
         payload = response.json()
     except ValueError:
         return _result(
-            "ollama", url, "invalid_response", True,
+            "ollama",
+            url,
+            "invalid_response",
+            True,
             "The model catalog returned invalid JSON.",
             http_status=status_code,
         )
@@ -270,13 +300,19 @@ def probe_ollama(base_url=None, timeout=4):
     models = _extract_names(payload, "models", "name")
     if models is None:
         return _result(
-            "ollama", url, "invalid_response", True,
+            "ollama",
+            url,
+            "invalid_response",
+            True,
             "The response did not contain the expected model catalog.",
             http_status=status_code,
         )
 
     return _result(
-        "ollama", url, "ready", True,
+        "ollama",
+        url,
+        "ready",
+        True,
         "The local model catalog responded successfully.",
         http_status=status_code,
         model_count=len(models),

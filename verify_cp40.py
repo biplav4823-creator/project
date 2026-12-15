@@ -17,9 +17,7 @@ class CP40StateStoreIsolationTests(unittest.TestCase):
                 store.save("cp40-job", {"status": "isolated"})
 
                 self.assertEqual(store.database_path, database)
-                self.assertEqual(
-                    store.load("cp40-job"), {"status": "isolated"}
-                )
+                self.assertEqual(store.load("cp40-job"), {"status": "isolated"})
                 self.assertTrue(Path(database).is_file())
 
     def test_explicit_database_path_overrides_environment(self):
@@ -32,9 +30,7 @@ class CP40StateStoreIsolationTests(unittest.TestCase):
                 store.save("explicit-job", {"value": 7})
 
                 self.assertEqual(store.database_path, explicit_database)
-                self.assertEqual(
-                    store.load("explicit-job"), {"value": 7}
-                )
+                self.assertEqual(store.load("explicit-job"), {"value": 7})
                 self.assertFalse(Path(env_database).exists())
 
     def test_legacy_default_is_preserved_without_environment_override(self):
@@ -56,13 +52,9 @@ class CP40StateStoreIsolationTests(unittest.TestCase):
             first.save("only-first", {"owner": "first"})
             second.save("only-second", {"owner": "second"})
 
-            self.assertEqual(
-                first.load("only-first"), {"owner": "first"}
-            )
+            self.assertEqual(first.load("only-first"), {"owner": "first"})
             self.assertIsNone(first.load("only-second"))
-            self.assertEqual(
-                second.load("only-second"), {"owner": "second"}
-            )
+            self.assertEqual(second.load("only-second"), {"owner": "second"})
             self.assertIsNone(second.load("only-first"))
 
 

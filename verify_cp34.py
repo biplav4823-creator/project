@@ -16,11 +16,13 @@ class RecordingGuardrail(Guardrail):
         self.seen = []
 
     def check(self, capability, arguments=None):
-        self.seen.append((
-            capability.name,
-            capability.risk,
-            tuple(capability.permissions or ()),
-        ))
+        self.seen.append(
+            (
+                capability.name,
+                capability.risk,
+                tuple(capability.permissions or ()),
+            )
+        )
         return super().check(capability, arguments)
 
 
@@ -96,17 +98,13 @@ class CP34SkillBoundaryTests(unittest.TestCase):
         self.assertEqual(interrupts.seen, [("derivative", "high")])
         self.assertEqual(approval.seen, [("derivative", "high")])
 
-        event_types = [
-            event["event_type"] for event in store.get_events(job["job_id"])
-        ]
+        event_types = [event["event_type"] for event in store.get_events(job["job_id"])]
         self.assertIn("approval_requested", event_types)
         self.assertNotIn("execution_started", event_types)
 
     def test_skill_cannot_execute_an_undeclared_capability(self):
         agent, store = self.make_agent()
-        agent.orchestrator.planner = MismatchedSkillPlanner(
-            agent.orchestrator.planner
-        )
+        agent.orchestrator.planner = MismatchedSkillPlanner(agent.orchestrator.planner)
 
         guardrail = RecordingGuardrail()
         agent.orchestrator.guardrail = guardrail
@@ -129,8 +127,9 @@ class CP34SkillBoundaryTests(unittest.TestCase):
             if event["event_type"] == "recovery_attempted"
         ]
         self.assertTrue(
-            any("does not declare capability 'derivative'" in error
-                for error in errors),
+            any(
+                "does not declare capability 'derivative'" in error for error in errors
+            ),
             errors,
         )
 

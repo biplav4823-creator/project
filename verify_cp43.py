@@ -46,9 +46,7 @@ class CP43ExecutionVerificationTests(unittest.TestCase):
         self.assertTrue(state["executions"])
         self.assertEqual(state["executions"][-1]["status"], "SUCCEEDED")
 
-        event_types = [
-            event["event_type"] for event in store.get_events(job["job_id"])
-        ]
+        event_types = [event["event_type"] for event in store.get_events(job["job_id"])]
         self.assertIn("verification_completed", event_types)
         self.assertIn("execution_completed", event_types)
         self.assertLess(
@@ -79,7 +77,6 @@ class CP43ExecutionVerificationTests(unittest.TestCase):
         self.assertNotIn("verification_completed", event_types)
         self.assertNotIn("recovery_retry", event_types)
 
-
     def test_verifier_timeout_does_not_retry_completed_invocation(self):
         class TimeoutVerifier:
             def verify(self, result):
@@ -104,6 +101,7 @@ class CP43ExecutionVerificationTests(unittest.TestCase):
             len(state["executions"]),
             state["executions"],
         )
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

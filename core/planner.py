@@ -1,6 +1,7 @@
 from __future__ import annotations
 import re
 
+
 class Planner:
     def __init__(self, capabilities=None, skill_manager=None):
         self.capabilities = capabilities
@@ -15,7 +16,11 @@ class Planner:
         return None
 
     def _split(self, user_input):
-        parts = re.split(r"\s+(?:and then|then|after that|followed by)\s+", user_input.strip(), flags=re.I)
+        parts = re.split(
+            r"\s+(?:and then|then|after that|followed by)\s+",
+            user_input.strip(),
+            flags=re.I,
+        )
         return [p.strip() for p in parts if p.strip()]
 
     def plan(self, user_input):
@@ -33,15 +38,17 @@ class Planner:
                 if candidates:
                     capability = candidates[0]
 
-            steps.append({
-                "id": i,
-                "description": description,
-                "status": "pending",
-                "depends_on": [i - 1] if i > 1 else [],
-                "capability": capability,
-                "skill": self._skill_for(capability),
-                "candidates": candidates,
-                "result": None,
-            })
+            steps.append(
+                {
+                    "id": i,
+                    "description": description,
+                    "status": "pending",
+                    "depends_on": [i - 1] if i > 1 else [],
+                    "capability": capability,
+                    "skill": self._skill_for(capability),
+                    "candidates": candidates,
+                    "result": None,
+                }
+            )
 
         return {"goal": goal, "steps": steps}

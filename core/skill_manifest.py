@@ -4,6 +4,7 @@ Pure and offline. Manifests are validated (schema, provenance, dependencies,
 cycles) before registration; MCP tools are callable only when explicitly
 allowlisted, with arguments validated and no argument values logged.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -16,8 +17,14 @@ SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 IDENT_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
 RISKS = {"low", "medium", "high", "critical"}
 FIELDS = {
-    "name", "version", "description", "capabilities", "permissions",
-    "risk", "dependencies", "provenance",
+    "name",
+    "version",
+    "description",
+    "capabilities",
+    "permissions",
+    "risk",
+    "dependencies",
+    "provenance",
 }
 PROVENANCE_FIELDS = {"source", "author", "sha256"}
 
@@ -38,13 +45,20 @@ def validate_manifest(
         errors.append(f"unknown field: {extra}")
     if not isinstance(manifest.get("name"), str) or not NAME_RE.match(manifest["name"]):
         errors.append("name invalid")
-    if not isinstance(manifest.get("version"), str) or not VERSION_RE.match(manifest["version"]):
+    if not isinstance(manifest.get("version"), str) or not VERSION_RE.match(
+        manifest["version"]
+    ):
         errors.append("version must be MAJOR.MINOR.PATCH")
-    if not isinstance(manifest.get("description"), str) or not manifest["description"].strip():
+    if (
+        not isinstance(manifest.get("description"), str)
+        or not manifest["description"].strip()
+    ):
         errors.append("description required")
     caps = manifest.get("capabilities")
-    if not isinstance(caps, list) or not caps or not all(
-        isinstance(c, str) and IDENT_RE.match(c) for c in caps
+    if (
+        not isinstance(caps, list)
+        or not caps
+        or not all(isinstance(c, str) and IDENT_RE.match(c) for c in caps)
     ):
         errors.append("capabilities must be a non-empty list of identifiers")
     elif len(set(caps)) != len(caps):
@@ -75,7 +89,9 @@ def validate_manifest(
             errors.append(f"unknown provenance field: {extra}")
         if not isinstance(prov.get("source"), str) or not prov["source"].strip():
             errors.append("provenance.source required")
-        if not isinstance(prov.get("sha256"), str) or not SHA256_RE.match(prov["sha256"]):
+        if not isinstance(prov.get("sha256"), str) or not SHA256_RE.match(
+            prov["sha256"]
+        ):
             errors.append("provenance.sha256 must be 64 lowercase hex characters")
     return errors
 
@@ -93,7 +109,7 @@ def find_cycle(graph: Dict[str, List[str]]) -> Optional[List[str]]:
             if dep not in color:
                 continue
             if color[dep] == GREY:
-                return stack[stack.index(dep):] + [dep]
+                return stack[stack.index(dep) :] + [dep]
             if color[dep] == WHITE:
                 found = visit(dep)
                 if found:
@@ -115,7 +131,9 @@ class SkillRegistry:
         self._allowed = allowed_permissions
         self._skills: Dict[str, Dict[str, Any]] = {}
 
-    def register(self, manifest: Dict[str, Any], payload: Optional[bytes] = None) -> None:
+    def register(
+        self, manifest: Dict[str, Any], payload: Optional[bytes] = None
+    ) -> None:
         errors = validate_manifest(manifest, self._allowed)
         if errors:
             raise ManifestError(errors)
@@ -128,7 +146,10 @@ class SkillRegistry:
         missing = [d for d in manifest.get("dependencies", []) if d not in self._skills]
         if missing:
             raise ManifestError([f"missing dependency: {d}" for d in missing])
-        graph = {n: list(s["manifest"].get("dependencies", [])) for n, s in self._skills.items()}
+        graph = {
+            n: list(s["manifest"].get("dependencies", []))
+            for n, s in self._skills.items()
+        }
         graph[name] = list(manifest.get("dependencies", []))
         cycle = find_cycle(graph)
         if cycle:
@@ -137,7 +158,8 @@ class SkillRegistry:
 
     def _dependents(self, name: str, enabled_only: bool) -> List[str]:
         return sorted(
-            n for n, s in self._skills.items()
+            n
+            for n, s in self._skills.items()
             if name in s["manifest"].get("dependencies", [])
             and (s["enabled"] or not enabled_only)
         )
@@ -156,8 +178,11 @@ class SkillRegistry:
 
     def enable(self, name: str) -> None:
         skill = self._get(name)
-        off = [d for d in skill["manifest"].get("dependencies", [])
-               if not self._skills[d]["enabled"]]
+        off = [
+            d
+            for d in skill["manifest"].get("dependencies", [])
+            if not self._skills[d]["enabled"]
+        ]
         if off:
             raise ManifestError([f"disabled dependencies: {', '.join(off)}"])
         skill["enabled"] = True
@@ -194,7 +219,9 @@ class McpAllowlist:
         self._allowed: Dict[str, Dict[str, Dict[str, type]]] = {}
         self.audit: List[Dict[str, Any]] = []
 
-    def allow(self, server: str, tool: str, schema: Optional[Dict[str, type]] = None) -> None:
+    def allow(
+        self, server: str, tool: str, schema: Optional[Dict[str, type]] = None
+    ) -> None:
         if not (IDENT_RE.match(server) and IDENT_RE.match(tool)):
             raise ValueError("invalid server or tool identifier")
         self._allowed.setdefault(server, {})[tool] = dict(schema or {})
@@ -208,7 +235,9 @@ class McpAllowlist:
     def discover(self, server: str) -> List[str]:
         return sorted(self._allowed.get(server, {}))
 
-    def invoke(self, server: str, tool: str, args: Optional[Dict[str, Any]] = None) -> Any:
+    def invoke(
+        self, server: str, tool: str, args: Optional[Dict[str, Any]] = None
+    ) -> Any:
         args = args or {}
         schema = self._allowed.get(server, {}).get(tool)
         if schema is None:
@@ -216,7 +245,9 @@ class McpAllowlist:
             raise McpDenied(f"{server}/{tool} is not allowlisted.")
         extra = set(args) - set(schema)
         missing = set(schema) - set(args)
-        wrong = [k for k, t in schema.items() if k in args and not isinstance(args[k], t)]
+        wrong = [
+            k for k, t in schema.items() if k in args and not isinstance(args[k], t)
+        ]
         if extra or missing or wrong:
             self._log(server, tool, args, "invalid_arguments")
             raise ValueError("arguments do not match the allowlisted schema")
@@ -230,5 +261,10 @@ class McpAllowlist:
 
     def _log(self, server: str, tool: str, args: Dict[str, Any], outcome: str) -> None:
         self.audit.append(
-            {"server": server, "tool": tool, "arg_keys": sorted(args), "outcome": outcome}
+            {
+                "server": server,
+                "tool": tool,
+                "arg_keys": sorted(args),
+                "outcome": outcome,
+            }
         )

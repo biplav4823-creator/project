@@ -3,6 +3,7 @@
 Pure functions over event dicts (event_type, step_id, payload, timestamp).
 No network, no LLM. Payloads are redacted before they leave this module.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -35,7 +36,11 @@ def _parse_ts(raw: Any) -> Optional[datetime]:
 
 def _num(payload: Dict[str, Any], key: str) -> float:
     value = payload.get(key)
-    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else 0.0
+    return (
+        float(value)
+        if isinstance(value, (int, float)) and not isinstance(value, bool)
+        else 0.0
+    )
 
 
 def build_trace(job_id: str, events: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
@@ -58,7 +63,13 @@ def build_trace(job_id: str, events: Iterable[Dict[str, Any]]) -> Dict[str, Any]
         if step_id is not None:
             step = steps.setdefault(
                 step_id,
-                {"attempts": 0, "reused": 0, "failures": 0, "_first": None, "_last": None},
+                {
+                    "attempts": 0,
+                    "reused": 0,
+                    "failures": 0,
+                    "_first": None,
+                    "_last": None,
+                },
             )
             if etype == "execution_started":
                 step["attempts"] += 1
@@ -104,8 +115,12 @@ def build_trace(job_id: str, events: Iterable[Dict[str, Any]]) -> Dict[str, Any]
 
 
 def export_jsonl(trace: Dict[str, Any], path: str) -> None:
-    lines = [{"kind": "summary", **{k: v for k, v in trace.items() if k != "decisions"}}]
-    lines += [{"kind": "decision", "job_id": trace["job_id"], **d} for d in trace["decisions"]]
+    lines = [
+        {"kind": "summary", **{k: v for k, v in trace.items() if k != "decisions"}}
+    ]
+    lines += [
+        {"kind": "decision", "job_id": trace["job_id"], **d} for d in trace["decisions"]
+    ]
     Path(path).write_text(
         "\n".join(json.dumps(line, sort_keys=True) for line in lines) + "\n",
         encoding="utf-8",
@@ -115,7 +130,9 @@ def export_jsonl(trace: Dict[str, Any], path: str) -> None:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python -m core.trace")
     parser.add_argument("job_id")
-    parser.add_argument("--db", help="State database path (default: application default).")
+    parser.add_argument(
+        "--db", help="State database path (default: application default)."
+    )
     parser.add_argument("--out", help="Write JSON Lines export to this path.")
     args = parser.parse_args(argv)
 

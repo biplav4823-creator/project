@@ -4,6 +4,7 @@ Enforces depth, fan-out, shared call budget and permission inheritance
 (child permissions must be a subset of the parent's), validates typed child
 output, and requires parent verification. Pure and offline.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -25,7 +26,9 @@ class Budget:
 
 
 class Delegator:
-    def __init__(self, budget: Budget, depth: int = 0, _shared: Optional[Dict[str, int]] = None):
+    def __init__(
+        self, budget: Budget, depth: int = 0, _shared: Optional[Dict[str, int]] = None
+    ):
         self.budget = budget
         self.depth = depth
         self._shared = _shared if _shared is not None else {"calls": 0}
@@ -58,8 +61,12 @@ class Delegator:
         self._children += 1
         self._shared["calls"] += 1
         child = Delegator(
-            Budget(self.budget.max_depth, self.budget.max_fanout,
-                   self.budget.max_calls, perms),
+            Budget(
+                self.budget.max_depth,
+                self.budget.max_fanout,
+                self.budget.max_calls,
+                perms,
+            ),
             self.depth + 1,
             self._shared,
         )

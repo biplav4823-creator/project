@@ -4,6 +4,7 @@ SQLite-backed. Clock is injected (epoch seconds) so behaviour is deterministic.
 A job that fails 3 times consecutively is disabled (circuit breaker).
 Missed intervals are not replayed: next_run = now + interval.
 """
+
 from __future__ import annotations
 
 import json
@@ -50,16 +51,22 @@ class Scheduler:
     ) -> int:
         if not isinstance(name, str) or not NAME_RE.match(name):
             raise ValueError("invalid name")
-        if isinstance(interval_seconds, bool) or not isinstance(interval_seconds, int) \
-                or interval_seconds < MIN_INTERVAL:
+        if (
+            isinstance(interval_seconds, bool)
+            or not isinstance(interval_seconds, int)
+            or interval_seconds < MIN_INTERVAL
+        ):
             raise ValueError("interval_seconds must be an integer >= 1")
-        if max_runs is not None and (isinstance(max_runs, bool)
-                                     or not isinstance(max_runs, int) or max_runs < 1):
+        if max_runs is not None and (
+            isinstance(max_runs, bool) or not isinstance(max_runs, int) or max_runs < 1
+        ):
             raise ValueError("max_runs must be a positive integer")
         text = json.dumps(payload or {})
         if len(text) > 10000:
             raise ValueError("payload too large")
-        first = self._clock() + interval_seconds if start_at is None else float(start_at)
+        first = (
+            self._clock() + interval_seconds if start_at is None else float(start_at)
+        )
         with self._lock:
             try:
                 cur = self._db.execute(
@@ -81,7 +88,9 @@ class Scheduler:
             ).fetchall()
         return [self._row(r) for r in rows]
 
-    def run_due(self, handler: Callable[[Dict[str, Any]], Any], now: Optional[float] = None):
+    def run_due(
+        self, handler: Callable[[Dict[str, Any]], Any], now: Optional[float] = None
+    ):
         now = self._clock() if now is None else now
         summary = {"ran": 0, "failed": 0, "disabled": []}
         for job in self.due(now):
@@ -122,7 +131,8 @@ class Scheduler:
     def set_enabled(self, name: str, enabled: bool) -> None:
         with self._lock:
             cur = self._db.execute(
-                "UPDATE schedule SET enabled=?, failures=0 WHERE name=?", (1 if enabled else 0, name)
+                "UPDATE schedule SET enabled=?, failures=0 WHERE name=?",
+                (1 if enabled else 0, name),
             )
             self._db.commit()
         if cur.rowcount == 0:
@@ -136,7 +146,9 @@ class Scheduler:
 
     def get(self, name: str) -> Optional[Dict[str, Any]]:
         with self._lock:
-            row = self._db.execute("SELECT * FROM schedule WHERE name=?", (name,)).fetchone()
+            row = self._db.execute(
+                "SELECT * FROM schedule WHERE name=?", (name,)
+            ).fetchone()
         return self._row(row) if row else None
 
     @staticmethod

@@ -5,6 +5,7 @@ artifacts, tool output, exceptions, stdout/stderr).
 
 Fail-closed: if redaction itself raises, redact() returns "[REDACTION_ERROR]".
 """
+
 from __future__ import annotations
 
 import base64
@@ -25,14 +26,18 @@ REDACTION_ERROR = "[REDACTION_ERROR]"
 _SK_RE = re.compile(r"(?<![A-Za-z0-9_-])sk-(?:proj-|ant-)?[A-Za-z0-9_-]{8,256}")
 
 # 2. Bearer / Basic auth tokens (>= 8 chars)
-_AUTH_HEADER_RE = re.compile(r"\b(?:bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,512}", re.IGNORECASE)
+_AUTH_HEADER_RE = re.compile(
+    r"\b(?:bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,512}", re.IGNORECASE
+)
 
 # 3. Cloud / VCS / SaaS tokens
 _AWS_KEY_ID_RE = re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")
 _AWS_SECRET_KV_RE = re.compile(
     r"(?i)\b(?:aws_secret_access_key|aws_secret_key|aws_secret|secretaccesskey)\s*[:=]\s*['\"]?[A-Za-z0-9/+=]{20,64}['\"]?"
 )
-_AWS_SECRET_40_RE = re.compile(r"(?<![A-Za-z0-9/+=])[A-Za-z0-9/+=]{40}(?![A-Za-z0-9/+=])")
+_AWS_SECRET_40_RE = re.compile(
+    r"(?<![A-Za-z0-9/+=])[A-Za-z0-9/+=]{40}(?![A-Za-z0-9/+=])"
+)
 _GITHUB_RE = re.compile(
     r"(?<![A-Za-z0-9_])(?:(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,255}|github_pat_[A-Za-z0-9_]{20,255})"
 )
@@ -70,12 +75,18 @@ _NEWLINE_SPLIT_SK_RE = re.compile(
 
 # 9. Encoded secret candidates (URL-encoded or Base64)
 _URL_ENC_CAND_RE = re.compile(r"(?:[A-Za-z0-9_.-]|%[0-9A-Fa-f]{2}){14,512}")
-_B64_CAND_RE = re.compile(r"(?<![A-Za-z0-9+/=])[A-Za-z0-9+/]{16,512}={0,2}(?![A-Za-z0-9+/=])")
+_B64_CAND_RE = re.compile(
+    r"(?<![A-Za-z0-9+/=])[A-Za-z0-9+/]{16,512}={0,2}(?![A-Za-z0-9+/=])"
+)
 
 # 10. High-entropy bare token heuristic
-_HIGH_ENTROPY_CAND_RE = re.compile(r"(?<![A-Za-z0-9_/+!@#$%^&*=-])[A-Za-z0-9_/+!@#$%^&*=-]{28,128}(?![A-Za-z0-9_/+!@#$%^&*=-])")
+_HIGH_ENTROPY_CAND_RE = re.compile(
+    r"(?<![A-Za-z0-9_/+!@#$%^&*=-])[A-Za-z0-9_/+!@#$%^&*=-]{28,128}(?![A-Za-z0-9_/+!@#$%^&*=-])"
+)
 _HEX_40_64_RE = re.compile(r"^[0-9a-fA-F]{40}$|^[0-9a-fA-F]{64}$")
-_UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+_UUID_RE = re.compile(
+    r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+)
 _SNAKE_RE = re.compile(r"^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$")
 
 # Dict-key sensitivity check (used by trace / structured payload redaction)
@@ -155,7 +166,9 @@ def _redact_high_entropy(match: re.Match[str]) -> str:
         return tok
     ent = _shannon_entropy(tok)
     classes = _char_classes(tok)
-    if (ent >= 3.8 and classes >= 3) or (len(tok) >= 32 and ent >= 4.0 and classes >= 2):
+    if (ent >= 3.8 and classes >= 3) or (
+        len(tok) >= 32 and ent >= 4.0 and classes >= 2
+    ):
         return REDACTION_PLACEHOLDER
     return tok
 

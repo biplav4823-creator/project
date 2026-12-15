@@ -1,5 +1,6 @@
 #!/usr/bin/env python
 """R5 Mutation proof for M-B (error safety)."""
+
 import pathlib
 import subprocess
 import sys
@@ -28,7 +29,16 @@ for target, name, old, new in MUTATIONS:
     try:
         target.write_text(orig.replace(old, new, 1), encoding="utf-8")
         res = subprocess.run(
-            [sys.executable, "-B", "-m", "pytest", "tests/test_m_b_error_safety.py", "-q", "-p", "no:randomly"],
+            [
+                sys.executable,
+                "-B",
+                "-m",
+                "pytest",
+                "tests/test_m_b_error_safety.py",
+                "-q",
+                "-p",
+                "no:randomly",
+            ],
             cwd=ROOT,
             capture_output=True,
             text=True,

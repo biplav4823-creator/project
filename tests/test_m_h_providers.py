@@ -1,4 +1,5 @@
 """M-H: Provider adversarial HTTP mocks, secret safety, timeouts, provider_tool (T-M-H-PROV)."""
+
 from __future__ import annotations
 
 import base64
@@ -34,7 +35,13 @@ def _forbidden_forms(sec: str):
     ]
 
 
-def _mock_response(status=200, payload=None, json_side_effect=None, text=None, raise_for_status_side_effect=None):
+def _mock_response(
+    status=200,
+    payload=None,
+    json_side_effect=None,
+    text=None,
+    raise_for_status_side_effect=None,
+):
     resp = mock.Mock(spec=requests.Response)
     resp.status_code = status
     if json_side_effect:
@@ -71,10 +78,15 @@ class TestLlmDiagnosticsMocked:
     """core.llm_diagnostics under adversarial HTTP mocks (T-M-H-PROV)."""
 
     def test_401_secret_body_not_ready_no_leak(self):
-        response = _mock_response(401, {"error": PLANTED_SECRET, "message": "unauthorized"})
+        response = _mock_response(
+            401, {"error": PLANTED_SECRET, "message": "unauthorized"}
+        )
         with mock.patch.object(diag.requests, "get", return_value=response):
             result = diag.probe_omniroute("http://gateway.test/v1", api_key="key")
-        assert result["status"] in ("authentication_required", "authentication_rejected")
+        assert result["status"] in (
+            "authentication_required",
+            "authentication_rejected",
+        )
         assert result["reachable"] is True
         assert result["status"] != "ready"
         _assert_no_secret(str(result))
@@ -88,13 +100,17 @@ class TestLlmDiagnosticsMocked:
         assert result["status"] != "ready"
 
     def test_timeout_not_ready(self):
-        with mock.patch.object(diag.requests, "get", side_effect=requests.Timeout("slow")):
+        with mock.patch.object(
+            diag.requests, "get", side_effect=requests.Timeout("slow")
+        ):
             result = diag.probe_omniroute("http://gateway.test/v1", api_key="")
         assert result["status"] == "timeout"
         assert result["reachable"] is False
 
     def test_connection_error_unreachable(self):
-        with mock.patch.object(diag.requests, "get", side_effect=requests.ConnectionError("refused")):
+        with mock.patch.object(
+            diag.requests, "get", side_effect=requests.ConnectionError("refused")
+        ):
             result = diag.probe_omniroute("http://127.0.0.1:9/v1", api_key="")
         assert result["status"] == "unreachable"
         assert result["reachable"] is False
@@ -155,9 +171,12 @@ class TestLlmCoreMocked:
 
     def test_ask_omniroute_error_status_no_secret_leak(self):
         response = _mock_response(401, {"error": PLANTED_SECRET})
-        response.raise_for_status.side_effect = requests.HTTPError("401", response=response)
-        with mock.patch.object(llm.requests, "post", return_value=response), mock.patch.object(
-            llm, "_api_key", return_value="sk-real-key-12345678"
+        response.raise_for_status.side_effect = requests.HTTPError(
+            "401", response=response
+        )
+        with (
+            mock.patch.object(llm.requests, "post", return_value=response),
+            mock.patch.object(llm, "_api_key", return_value="sk-real-key-12345678"),
         ):
             with _capture_model_events() as captured:
                 with pytest.raises(Exception) as excinfo:
@@ -170,7 +189,9 @@ class TestLlmCoreMocked:
         with mock.patch.object(
             llm.requests,
             "post",
-            side_effect=requests.ConnectionError(PLANTED_SECRET + " connection refused"),
+            side_effect=requests.ConnectionError(
+                PLANTED_SECRET + " connection refused"
+            ),
         ):
             with _capture_model_events() as captured:
                 with pytest.raises(Exception) as excinfo:
@@ -197,11 +218,28 @@ class TestLlmCoreMocked:
         def assert_chain_clean(exc):
             _assert_no_secret("\n".join(chain_messages(exc)))
 
-        with mock.patch.object(
-            llm.requests,
-            "post",
-            side_effect=requests.ConnectionError(f"gateway refused {PLANTED_SECRET}"),
-        ), mock.patch.object(llm, "_api_key", return_value="sk-real-key-12345678"):
+        with (
+            mock.patch.object(
+                llm.requests,
+                "post",
+                side_effect=requests.ConnectionError(
+                    f"gateway refused {PLANTED_SECRET}"
+                ),
+            ),
+            mock.patch.object(llm, "_api_key", return_value="sk-real-key-12345678"),
+        ):
+            with pytest.raises(RuntimeError) as excinfo:
+                llm._ask_omniroute([{"role": "user", "content": "hi"}], "m")
+        assert_chain_clean(excinfo.value)
+
+        with (
+            mock.patch.object(
+                llm.requests,
+                "post",
+                side_effect=RuntimeError(f"upstream failed {PLANTED_SECRET}"),
+            ),
+            mock.patch.object(llm, "_api_key", return_value="sk-real-key-12345678"),
+        ):
             with pytest.raises(RuntimeError) as excinfo:
                 llm._ask_omniroute([{"role": "user", "content": "hi"}], "m")
         assert_chain_clean(excinfo.value)
@@ -209,32 +247,34 @@ class TestLlmCoreMocked:
         with mock.patch.object(
             llm.requests,
             "post",
-            side_effect=RuntimeError(f"upstream failed {PLANTED_SECRET}"),
-        ), mock.patch.object(llm, "_api_key", return_value="sk-real-key-12345678"):
-            with pytest.raises(RuntimeError) as excinfo:
-                llm._ask_omniroute([{"role": "user", "content": "hi"}], "m")
-        assert_chain_clean(excinfo.value)
-
-        with mock.patch.object(
-            llm.requests,
-            "post",
-            side_effect=requests.ConnectionError(PLANTED_SECRET + " connection refused"),
+            side_effect=requests.ConnectionError(
+                PLANTED_SECRET + " connection refused"
+            ),
         ):
             with pytest.raises(Exception) as excinfo:
                 llm._ask_ollama([{"role": "user", "content": "hi"}])
         assert_chain_clean(excinfo.value)
 
-        with mock.patch.object(llm, "LLM_PROVIDER", "omniroute"), mock.patch.object(
-            llm, "_ask_omniroute", side_effect=RuntimeError(PLANTED_SECRET)
-        ), mock.patch.object(llm, "_ask_ollama", side_effect=RuntimeError(PLANTED_SECRET)):
+        with (
+            mock.patch.object(llm, "LLM_PROVIDER", "omniroute"),
+            mock.patch.object(
+                llm, "_ask_omniroute", side_effect=RuntimeError(PLANTED_SECRET)
+            ),
+            mock.patch.object(
+                llm, "_ask_ollama", side_effect=RuntimeError(PLANTED_SECRET)
+            ),
+        ):
             with pytest.raises(RuntimeError) as excinfo:
                 llm.ask_messages([{"role": "user", "content": "hi"}])
         assert_chain_clean(excinfo.value)
 
     def test_ask_omniroute_success_returns_text_and_success_event(self):
-        response = _mock_response(200, {"choices": [{"message": {"content": "gateway reply"}}]})
-        with mock.patch.object(llm.requests, "post", return_value=response), mock.patch.object(
-            llm, "_api_key", return_value="sk-real-key-12345678"
+        response = _mock_response(
+            200, {"choices": [{"message": {"content": "gateway reply"}}]}
+        )
+        with (
+            mock.patch.object(llm.requests, "post", return_value=response),
+            mock.patch.object(llm, "_api_key", return_value="sk-real-key-12345678"),
         ):
             with _capture_model_events() as captured:
                 answer = llm._ask_omniroute([{"role": "user", "content": "hi"}], "m")
@@ -254,8 +294,9 @@ class TestLlmCoreMocked:
 
     def test_ask_omniroute_empty_content_raises_typed_error(self):
         response = _mock_response(200, {"choices": [{"message": {"content": ""}}]})
-        with mock.patch.object(llm.requests, "post", return_value=response), mock.patch.object(
-            llm, "_api_key", return_value="sk-real-key-12345678"
+        with (
+            mock.patch.object(llm.requests, "post", return_value=response),
+            mock.patch.object(llm, "_api_key", return_value="sk-real-key-12345678"),
         ):
             with pytest.raises(RuntimeError):
                 llm._ask_omniroute([{"role": "user", "content": "hi"}], "m")
@@ -287,7 +328,11 @@ class TestProviderToolMocked:
         with mock.patch.object(
             provider_tool,
             "diagnose_providers",
-            return_value={"active_provider": "omniroute", "omniroute": {}, "ollama": {}},
+            return_value={
+                "active_provider": "omniroute",
+                "omniroute": {},
+                "ollama": {},
+            },
         ):
             result = provider_health({})
         assert "active_provider" in result
@@ -298,7 +343,12 @@ class TestProviderToolMocked:
         with mock.patch.object(
             provider_tool,
             "probe_ollama",
-            return_value={"status": "ready", "reachable": True, "model_count": 2, "models": ["a", "b"]},
+            return_value={
+                "status": "ready",
+                "reachable": True,
+                "model_count": 2,
+                "models": ["a", "b"],
+            },
         ):
             result = ollama_health({})
         assert result["status"] == "ready"
@@ -306,7 +356,9 @@ class TestProviderToolMocked:
 
     def test_omniroute_health_structured(self):
         with mock.patch.object(
-            provider_tool, "probe_omniroute", return_value={"status": "authentication_required", "reachable": True}
+            provider_tool,
+            "probe_omniroute",
+            return_value={"status": "authentication_required", "reachable": True},
         ):
             result = omniroute_health({})
         assert result["status"] == "authentication_required"
@@ -315,7 +367,12 @@ class TestProviderToolMocked:
         with mock.patch.object(
             provider_tool,
             "probe_ollama",
-            return_value={"status": "ready", "reachable": True, "models": ["m1", "m2"], "model_count": 2},
+            return_value={
+                "status": "ready",
+                "reachable": True,
+                "models": ["m1", "m2"],
+                "model_count": 2,
+            },
         ):
             result = ollama_models({})
         assert result["models"] == ["m1", "m2"]
@@ -331,7 +388,11 @@ def test_oversized_payload_cap_llm_and_diagnostics():
     resp = _mock_response(200, {"choices": [{"message": {"content": "ok"}}]})
     resp.content = big
     resp.headers = {"Content-Length": str(len(big))}
-    with mock.patch.object(_llm, "MAX_RESPONSE_BYTES", 1024), mock.patch.object(_llm.requests, "post", return_value=resp), mock.patch.object(_llm, "_api_key", return_value="sk-real-key-12345678"):
+    with (
+        mock.patch.object(_llm, "MAX_RESPONSE_BYTES", 1024),
+        mock.patch.object(_llm.requests, "post", return_value=resp),
+        mock.patch.object(_llm, "_api_key", return_value="sk-real-key-12345678"),
+    ):
         with _capture_model_events() as captured:
             with pytest.raises(RuntimeError) as excinfo:
                 _llm._ask_omniroute([{"role": "user", "content": "hi"}], "m")
@@ -339,17 +400,26 @@ def test_oversized_payload_cap_llm_and_diagnostics():
     _assert_no_secret(str(excinfo.value))
     for event in captured:
         _assert_no_secret(json.dumps(event["payload"]))
-    seen=set(); stack=[excinfo.value]; msgs=[]
+    seen = set()
+    stack = [excinfo.value]
+    msgs = []
     while stack:
-        c=stack.pop()
-        if c is None or id(c) in seen: continue
-        seen.add(id(c)); msgs.append(str(c)); stack.append(c.__cause__); stack.append(c.__context__)
+        c = stack.pop()
+        if c is None or id(c) in seen:
+            continue
+        seen.add(id(c))
+        msgs.append(str(c))
+        stack.append(c.__cause__)
+        stack.append(c.__context__)
     _assert_no_secret("\n".join(msgs))
 
     resp2 = _mock_response(200, {"message": {"content": "ok"}})
     resp2.content = big
     resp2.headers = {"Content-Length": str(len(big))}
-    with mock.patch.object(_llm, "MAX_RESPONSE_BYTES", 1024), mock.patch.object(_llm.requests, "post", return_value=resp2):
+    with (
+        mock.patch.object(_llm, "MAX_RESPONSE_BYTES", 1024),
+        mock.patch.object(_llm.requests, "post", return_value=resp2),
+    ):
         with _capture_model_events() as captured:
             with pytest.raises(RuntimeError) as excinfo:
                 _llm._ask_ollama([{"role": "user", "content": "hi"}])
@@ -359,7 +429,10 @@ def test_oversized_payload_cap_llm_and_diagnostics():
     resp3 = _mock_response(200, {"data": [{"id": "m"}]})
     resp3.content = big
     resp3.headers = {"Content-Length": str(len(big))}
-    with mock.patch.object(_diag, "MAX_RESPONSE_BYTES", 1024), mock.patch.object(_diag.requests, "get", return_value=resp3):
+    with (
+        mock.patch.object(_diag, "MAX_RESPONSE_BYTES", 1024),
+        mock.patch.object(_diag.requests, "get", return_value=resp3),
+    ):
         result = _diag.probe_omniroute("http://gateway.test/v1", api_key="key")
     assert result["status"] != "ready"
     assert "size cap" in result["detail"]
@@ -368,7 +441,10 @@ def test_oversized_payload_cap_llm_and_diagnostics():
     resp4 = _mock_response(200, {"models": [{"name": "m"}]})
     resp4.content = big
     resp4.headers = {"Content-Length": str(len(big))}
-    with mock.patch.object(_diag, "MAX_RESPONSE_BYTES", 1024), mock.patch.object(_diag.requests, "get", return_value=resp4):
+    with (
+        mock.patch.object(_diag, "MAX_RESPONSE_BYTES", 1024),
+        mock.patch.object(_diag.requests, "get", return_value=resp4),
+    ):
         result = _diag.probe_ollama("http://127.0.0.1:11434")
     assert result["status"] != "ready"
     assert "size cap" in result["detail"]

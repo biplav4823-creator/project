@@ -3,7 +3,9 @@ from core.main import create_agent
 from core.state_store import StateStore
 
 agent = create_agent()
-state = agent.orchestrator.run("calculate 25 + 15 and then calculate 10 + 5", agent.tools)
+state = agent.orchestrator.run(
+    "calculate 25 + 15 and then calculate 10 + 5", agent.tools
+)
 job_id = state.job_id
 
 state.plan[0].status = "completed"

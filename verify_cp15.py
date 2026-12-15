@@ -79,9 +79,7 @@ check(
 
 # Verify schema enforcement.
 try:
-    agent.capabilities.get("data_statistics").validate_input(
-        {"values": ["bad"]}
-    )
+    agent.capabilities.get("data_statistics").validate_input({"values": ["bad"]})
     raise AssertionError("schema rejection failed")
 except Exception:
     pass
@@ -95,7 +93,4 @@ check(
 )
 
 print("CP-15 DATA SCIENCE TESTS: 10/10 PASSED")
-print("DATA SCIENCE CAPABILITIES:", [
-    name for name in names
-    if name in expected
-])
+print("DATA SCIENCE CAPABILITIES:", [name for name in names if name in expected])

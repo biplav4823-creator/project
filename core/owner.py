@@ -4,6 +4,7 @@ Owner preferences: spending cap, approval bar, allowed folders, blocked
 actions, quiet hours and named interrupt triggers. `OwnerPolicy.decide`
 returns allow / needs-approval / deny with a reason code; it never executes.
 """
+
 from __future__ import annotations
 
 import json
@@ -13,8 +14,14 @@ from typing import Any, Dict, FrozenSet, Optional, Tuple
 
 RISK_ORDER = {"low": 0, "medium": 1, "high": 2, "critical": 3}
 INTERRUPTS = frozenset(
-    {"spend_over_budget", "irreversible_action", "external_message",
-     "credential_use", "low_confidence", "policy_violation"}
+    {
+        "spend_over_budget",
+        "irreversible_action",
+        "external_message",
+        "credential_use",
+        "low_confidence",
+        "policy_violation",
+    }
 )
 
 
@@ -32,8 +39,12 @@ class OwnerProfile:
         if not isinstance(data, dict):
             raise ValueError("profile must be an object")
         unknown = set(data) - {
-            "budget_cap_usd", "approval_at_or_above", "allowed_dirs",
-            "blocked_actions", "quiet_hours", "interrupt_on",
+            "budget_cap_usd",
+            "approval_at_or_above",
+            "allowed_dirs",
+            "blocked_actions",
+            "quiet_hours",
+            "interrupt_on",
         }
         if unknown:
             raise ValueError(f"unknown fields: {sorted(unknown)}")
@@ -44,22 +55,34 @@ class OwnerProfile:
         if bar not in RISK_ORDER:
             raise ValueError("approval_at_or_above invalid")
         dirs = data.get("allowed_dirs", [])
-        if not isinstance(dirs, list) or not all(isinstance(d, str) and d for d in dirs):
+        if not isinstance(dirs, list) or not all(
+            isinstance(d, str) and d for d in dirs
+        ):
             raise ValueError("allowed_dirs must be a list of paths")
         blocked = data.get("blocked_actions", [])
-        if not isinstance(blocked, list) or not all(isinstance(b, str) for b in blocked):
+        if not isinstance(blocked, list) or not all(
+            isinstance(b, str) for b in blocked
+        ):
             raise ValueError("blocked_actions must be a list of names")
         quiet = data.get("quiet_hours")
         if quiet is not None:
-            if (not isinstance(quiet, (list, tuple)) or len(quiet) != 2
-                    or not all(isinstance(h, int) and 0 <= h <= 23 for h in quiet)):
+            if (
+                not isinstance(quiet, (list, tuple))
+                or len(quiet) != 2
+                or not all(isinstance(h, int) and 0 <= h <= 23 for h in quiet)
+            ):
                 raise ValueError("quiet_hours must be [start_hour, end_hour] in 0-23")
             quiet = (quiet[0], quiet[1])
         interrupts = data.get("interrupt_on", sorted(INTERRUPTS))
         if not isinstance(interrupts, list) or not set(interrupts) <= INTERRUPTS:
             raise ValueError("interrupt_on contains unknown triggers")
         return OwnerProfile(
-            float(cap), bar, tuple(dirs), frozenset(blocked), quiet, frozenset(interrupts)
+            float(cap),
+            bar,
+            tuple(dirs),
+            frozenset(blocked),
+            quiet,
+            frozenset(interrupts),
         )
 
     @staticmethod
@@ -123,13 +146,17 @@ class OwnerPolicy:
         if cost > 0 and spent_usd + cost > p.budget_cap_usd:
             return Decision(False, False, "over_budget")
         path = action.get("path")
-        if path is not None and not (p.allowed_dirs and _inside(str(path), p.allowed_dirs)):
+        if path is not None and not (
+            p.allowed_dirs and _inside(str(path), p.allowed_dirs)
+        ):
             return Decision(False, False, "path_outside_allowed")
         if RISK_ORDER[risk] >= RISK_ORDER[p.approval_at_or_above]:
             return Decision(True, True, "risk_requires_approval")
         if p.quiet_hours is not None and hour is not None:
             start, end = p.quiet_hours
-            quiet = (start <= hour < end) if start <= end else (hour >= start or hour < end)
+            quiet = (
+                (start <= hour < end) if start <= end else (hour >= start or hour < end)
+            )
             if quiet:
                 return Decision(True, True, "quiet_hours")
         return Decision(True, False, "allowed")

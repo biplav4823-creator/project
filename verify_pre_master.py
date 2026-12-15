@@ -104,9 +104,7 @@ REQUIRED_FILES = [
 
 def main():
     failures = []
-    isolated_state_root = tempfile.TemporaryDirectory(
-        prefix="jarvis_pre_master_"
-    )
+    isolated_state_root = tempfile.TemporaryDirectory(prefix="jarvis_pre_master_")
 
     print("JARVIS PRE-MASTER-PLAN VERIFICATION", flush=True)
     print(f"Repository: {ROOT}", flush=True)
@@ -149,12 +147,10 @@ def main():
         try:
             checkpoint_env = os.environ.copy()
             checkpoint_env["JARVIS_STATE_DB"] = str(
-                Path(isolated_state_root.name)
-                / f"{Path(script).stem}.db"
+                Path(isolated_state_root.name) / f"{Path(script).stem}.db"
             )
             print(
-                "[ISOLATED STATE] "
-                + Path(checkpoint_env["JARVIS_STATE_DB"]).name,
+                "[ISOLATED STATE] " + Path(checkpoint_env["JARVIS_STATE_DB"]).name,
                 flush=True,
             )
             result = subprocess.run(
@@ -180,8 +176,14 @@ def main():
     print("\n=== Compilation ===", flush=True)
     result = subprocess.run(
         [
-            sys.executable, "-m", "compileall", "-q",
-            "core", "capabilities", "faculties", "tools",
+            sys.executable,
+            "-m",
+            "compileall",
+            "-q",
+            "core",
+            "capabilities",
+            "faculties",
+            "tools",
         ],
         cwd=ROOT,
         check=False,

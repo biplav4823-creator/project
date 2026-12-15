@@ -3,6 +3,7 @@
 Never imports or executes scanned code. Findings carry rule, severity, line.
 Verdict: block (critical/high), review (medium), pass.
 """
+
 from __future__ import annotations
 
 import ast
@@ -11,11 +12,38 @@ import re
 from typing import Any, Dict, List
 
 HIGH_IMPORTS = {"subprocess", "socket", "ctypes", "pty", "multiprocessing"}
-NET_IMPORTS = {"requests", "urllib", "urllib3", "http", "httpx", "aiohttp", "ftplib", "smtplib"}
+NET_IMPORTS = {
+    "requests",
+    "urllib",
+    "urllib3",
+    "http",
+    "httpx",
+    "aiohttp",
+    "ftplib",
+    "smtplib",
+}
 CRITICAL_CALLS = {"eval", "exec", "compile", "__import__"}
-OS_DANGEROUS = {"system", "popen", "execv", "execve", "execl", "spawnl", "spawnv", "remove", "rmdir"}
+OS_DANGEROUS = {
+    "system",
+    "popen",
+    "execv",
+    "execve",
+    "execl",
+    "spawnl",
+    "spawnv",
+    "remove",
+    "rmdir",
+}
 SHUTIL_DANGEROUS = {"rmtree"}
-SUBPROCESS_FUNCS = {"run", "call", "check_call", "check_output", "Popen", "getoutput", "getstatusoutput"}
+SUBPROCESS_FUNCS = {
+    "run",
+    "call",
+    "check_call",
+    "check_output",
+    "Popen",
+    "getoutput",
+    "getstatusoutput",
+}
 BLOB_RE = re.compile(r"[A-Za-z0-9+/=]{200,}")
 SECRET_RE = re.compile(
     r"(sk-[A-Za-z0-9_-]{16,}|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{20,}"
@@ -23,7 +51,9 @@ SECRET_RE = re.compile(
 )
 SHELL_PATTERNS = re.compile(
     r"(curl|wget)\s+[^|\n]*\|\s*(sh|bash)|pip3?\s+install|Invoke-Expression|iex\s*\(|"
-    r"Invoke-WebRequest|rm\s+-rf\s+/|powershell\s+-enc", re.IGNORECASE)
+    r"Invoke-WebRequest|rm\s+-rf\s+/|powershell\s+-enc",
+    re.IGNORECASE,
+)
 MAX_FILE = 1_000_000
 MAX_FILES = 500
 SCRIPT_EXT = {".sh", ".ps1", ".bat", ".cmd", ".js", ".vbs"}
@@ -56,8 +86,11 @@ def _collect_bindings(tree):
             for alias in node.names:
                 bindings[alias.asname or alias.name] = alias.name
         elif isinstance(node, ast.Assign):
-            if len(node.targets) == 1 and isinstance(node.targets[0], ast.Name) \
-                    and isinstance(node.value, ast.Name):
+            if (
+                len(node.targets) == 1
+                and isinstance(node.targets[0], ast.Name)
+                and isinstance(node.value, ast.Name)
+            ):
                 bindings[node.targets[0].id] = node.value.id
     return bindings
 
@@ -156,19 +189,39 @@ def scan_source(source: str, filename: str = "") -> List[Dict[str, Any]]:
                 if isinstance(node.func, ast.Name) and node.func.id == "open":
                     path = None
                     mode = None
-                    if len(node.args) >= 1 and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
+                    if (
+                        len(node.args) >= 1
+                        and isinstance(node.args[0], ast.Constant)
+                        and isinstance(node.args[0].value, str)
+                    ):
                         path = node.args[0].value
-                    if len(node.args) >= 2 and isinstance(node.args[1], ast.Constant) and isinstance(node.args[1].value, str):
+                    if (
+                        len(node.args) >= 2
+                        and isinstance(node.args[1], ast.Constant)
+                        and isinstance(node.args[1].value, str)
+                    ):
                         mode = node.args[1].value
                     writes = mode is not None and any(c in mode for c in "wax+")
                     if writes:
                         findings.append(_f("file_write", "medium", line, filename))
-                    if path is not None and (".." in path or path.startswith(("/", "\\")) or re.match(r"^[A-Za-z]:", path)):
+                    if path is not None and (
+                        ".." in path
+                        or path.startswith(("/", "\\"))
+                        or re.match(r"^[A-Za-z]:", path)
+                    ):
                         if writes:
-                            findings.append(_f("file_write_outside", "high", line, filename))
+                            findings.append(
+                                _f("file_write_outside", "high", line, filename)
+                            )
                         else:
-                            findings.append(_f("file_read_outside", "medium", line, filename))
-            if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name) and node.value.id == "__builtins__":
+                            findings.append(
+                                _f("file_read_outside", "medium", line, filename)
+                            )
+            if (
+                isinstance(node, ast.Subscript)
+                and isinstance(node.value, ast.Name)
+                and node.value.id == "__builtins__"
+            ):
                 val = _concat_strings(node.slice)
                 if val is not None:
                     if val in CRITICAL_CALLS:
@@ -215,7 +268,9 @@ def scan_tree(root: str) -> List[Dict[str, Any]]:
                 with open(path, "r", encoding="utf-8", errors="replace") as handle:
                     for i, text in enumerate(handle.read().splitlines(), 1):
                         if SHELL_PATTERNS.search(text):
-                            findings.append(_f("shell_install_or_download", "high", i, rel))
+                            findings.append(
+                                _f("shell_install_or_download", "high", i, rel)
+                            )
     return findings
 
 

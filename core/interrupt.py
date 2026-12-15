@@ -60,9 +60,7 @@ class InterruptEngine:
         for permission in capability.permissions or []:
             trigger = self.PERMISSION_TRIGGERS.get(permission)
 
-            if trigger and not any(
-                item.name == trigger for item in interrupts
-            ):
+            if trigger and not any(item.name == trigger for item in interrupts):
                 interrupts.append(
                     self._interrupt(
                         trigger,

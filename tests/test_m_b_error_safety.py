@@ -1,4 +1,5 @@
 """M-B: Error safety across all sinks, debug-mode redaction, schema, and lint guard."""
+
 from __future__ import annotations
 
 import base64
@@ -40,17 +41,31 @@ def test_model_call_error_schema_and_redaction():
     captured = []
     llm.set_model_event_callback(captured.append)
     try:
-        with mock.patch.object(llm.requests, "post", side_effect=RuntimeError(f"upstream failed {sec} " + "x" * 600)):
+        with mock.patch.object(
+            llm.requests,
+            "post",
+            side_effect=RuntimeError(f"upstream failed {sec} " + "x" * 600),
+        ):
             with pytest.raises(RuntimeError):
-                llm._ask_ollama([{"role": "user", "content": "hi"}], "http://127.0.0.1:1", "m1")
+                llm._ask_ollama(
+                    [{"role": "user", "content": "hi"}], "http://127.0.0.1:1", "m1"
+                )
     finally:
         llm.set_model_event_callback(None)
 
     assert len(captured) == 1
     payload = captured[0]["payload"]
     err_obj = payload.get("error")
-    assert isinstance(err_obj, dict), f"Expected structured error dict, got {type(err_obj)}: {err_obj!r}"
-    for key in ("error_type", "message_redacted", "provider", "retryable", "correlation_id"):
+    assert isinstance(err_obj, dict), (
+        f"Expected structured error dict, got {type(err_obj)}: {err_obj!r}"
+    )
+    for key in (
+        "error_type",
+        "message_redacted",
+        "provider",
+        "retryable",
+        "correlation_id",
+    ):
         assert key in err_obj, f"Missing {key} in error schema"
     assert len(err_obj["message_redacted"]) <= 500
     for f in _forbidden_forms(sec):
@@ -100,22 +115,32 @@ def test_sink_sweep_10_plus_origins(tmp_path, monkeypatch):
         with redirect_stdout(stdout_buf), redirect_stderr(stderr_buf):
             # 1. core.llm._ask_ollama
             llm.set_model_event_callback(events_captured.append)
-            with mock.patch.object(llm.requests, "post", side_effect=RuntimeError(combo)):
+            with mock.patch.object(
+                llm.requests, "post", side_effect=RuntimeError(combo)
+            ):
                 try:
-                    llm._ask_ollama([{"role": "user", "content": "hi"}], "http://127.0.0.1:1", "m")
+                    llm._ask_ollama(
+                        [{"role": "user", "content": "hi"}], "http://127.0.0.1:1", "m"
+                    )
                 except Exception as e:
                     pass
 
             # 2. core.llm._ask_omniroute
-            with mock.patch.object(llm.requests, "post", side_effect=RuntimeError(combo)):
+            with mock.patch.object(
+                llm.requests, "post", side_effect=RuntimeError(combo)
+            ):
                 try:
                     llm._ask_omniroute([{"role": "user", "content": "hi"}], "m")
                 except Exception:
                     pass
 
             # 3. core.llm.ask_messages (both fail)
-            with mock.patch.object(llm, "_ask_omniroute", side_effect=RuntimeError(combo)), \
-                 mock.patch.object(llm, "_ask_ollama", side_effect=RuntimeError(combo)):
+            with (
+                mock.patch.object(
+                    llm, "_ask_omniroute", side_effect=RuntimeError(combo)
+                ),
+                mock.patch.object(llm, "_ask_ollama", side_effect=RuntimeError(combo)),
+            ):
                 try:
                     llm.ask_messages([{"role": "user", "content": "hi"}])
                 except Exception as e:
@@ -140,7 +165,12 @@ def test_sink_sweep_10_plus_origins(tmp_path, monkeypatch):
             store = StateStore(db_path)
             agent = Agent()
             agent.orchestrator.state_store = store
-            agent.register_tool("boom_tool", "Boom", lambda args: (_ for _ in ()).throw(RuntimeError(combo)), risk="low")
+            agent.register_tool(
+                "boom_tool",
+                "Boom",
+                lambda args: (_ for _ in ()).throw(RuntimeError(combo)),
+                risk="low",
+            )
             state = agent.run("boom_tool")
             sinks.append(json.dumps(store.get_events(state.job_id)))
             sinks.append(json.dumps(agent.get_trace(state.job_id)))
@@ -184,10 +214,19 @@ def test_lint_guard_no_raw_exception_stringification():
             rel = p.relative_to(ROOT).as_posix()
             if rel in allowed_files:
                 continue
-            for lineno, line in enumerate(p.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            for lineno, line in enumerate(
+                p.read_text(encoding="utf-8", errors="replace").splitlines(), 1
+            ):
                 stripped = line.strip()
-                if stripped.startswith("#") or stripped.startswith('"""') or stripped.startswith("``") or "no raw str(exc)" in stripped:
+                if (
+                    stripped.startswith("#")
+                    or stripped.startswith('"""')
+                    or stripped.startswith("``")
+                    or "no raw str(exc)" in stripped
+                ):
                     continue
                 if banned.search(line):
                     violations.append(f"{rel}:{lineno}: {stripped}")
-    assert not violations, "Banned raw exception stringification found:\n" + "\n".join(violations)
+    assert not violations, "Banned raw exception stringification found:\n" + "\n".join(
+        violations
+    )

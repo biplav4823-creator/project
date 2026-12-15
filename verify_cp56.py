@@ -1,4 +1,5 @@
 """CP-56: artifact store."""
+
 import os
 import tempfile
 import unittest

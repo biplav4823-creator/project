@@ -1,4 +1,5 @@
 """M-C: Path traversal, Windows edge cases, junctions, TOCTOU, size cap, and ArtifactStore containment."""
+
 from __future__ import annotations
 
 import os
@@ -15,7 +16,9 @@ def _setup_workspace(tmp_path, monkeypatch):
     ws.mkdir()
     outside = tmp_path / "outside"
     outside.mkdir()
-    (outside / "secret.txt").write_text("OUTSIDE_SECRET_sk-1234567890", encoding="utf-8")
+    (outside / "secret.txt").write_text(
+        "OUTSIDE_SECRET_sk-1234567890", encoding="utf-8"
+    )
     (ws / "hello.txt").write_text("inside ok", encoding="utf-8")
     monkeypatch.setenv("JARVIS_WORKSPACE_ROOT", str(ws))
     return ws, outside
@@ -50,7 +53,9 @@ def _setup_workspace(tmp_path, monkeypatch):
         "../OUTSIDE/SECRET.TXT",
     ],
 )
-def test_files_read_denies_traversal_and_windows_edge_cases(tmp_path, monkeypatch, bad_path):
+def test_files_read_denies_traversal_and_windows_edge_cases(
+    tmp_path, monkeypatch, bad_path
+):
     from tools.files import read_file
 
     _setup_workspace(tmp_path, monkeypatch)
@@ -181,6 +186,7 @@ def test_artifact_store_containment_against_junction(tmp_path):
     # Replace blobs/<prefix> with a junction/symlink to outside if permitted
     prefix_dir = store_dir / "blobs" / aid[:2]
     import shutil
+
     shutil.rmtree(prefix_dir)
     if sys.platform == "win32":
         proc = subprocess.run(

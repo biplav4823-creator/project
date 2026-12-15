@@ -73,6 +73,7 @@ class Tool:
     def requires_approval(self) -> bool:
         return self.spec.requires_approval
 
+
 class CapabilityTool(Tool):
     """Adapter exposing an existing capability through the canonical Tool contract."""
 
@@ -148,7 +149,9 @@ class CapabilityTool(Tool):
             ),
             requires_approval=approval_required,
             dependencies=tuple(
-                dependencies if dependencies else getattr(capability, "dependencies", ())
+                dependencies
+                if dependencies
+                else getattr(capability, "dependencies", ())
             ),
             metadata=dict(metadata or {}),
         )

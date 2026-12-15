@@ -25,17 +25,13 @@ class CapabilityRegistry:
 
     def register(self, capability: Capability):
         if capability.name in self._capabilities:
-            raise ValueError(
-                f"Capability '{capability.name}' is already registered."
-            )
+            raise ValueError(f"Capability '{capability.name}' is already registered.")
 
         self._capabilities[capability.name] = capability
 
     def get(self, name: str) -> Capability:
         if name not in self._capabilities:
-            raise KeyError(
-                f"Capability '{name}' is not registered."
-            )
+            raise KeyError(f"Capability '{name}' is not registered.")
 
         return self._capabilities[name]
 
@@ -59,59 +55,146 @@ class CapabilityRegistry:
 
         # Ordered from most specific to most general.
         intents = [
-            ("job_inspect", ("inspect job", "job status", "inspect execution", "execution status")),
-            ("plan_validate", ("validate plan", "validate workflow", "check plan dependencies", "plan validation")),
-            ("dependency_inspect", ("inspect dependencies", "dependency graph", "dependency analysis", "workflow dependencies")),
-            ("retry_policy", ("retry policy", "should retry", "retry decision", "retry operation")),
-            ("execution_summary", ("execution summary", "summarize execution", "job summary", "execution results")),
-            ("operational_diagnose", ("diagnose job", "diagnose execution", "operational diagnosis", "debug job")),
-
-            ("prompt_construct", ("construct prompt", "build prompt", "create prompt", "prompt construction")),
-            ("text_generate", ("generate text", "generate response", "write text", "text generation")),
-            ("text_summarize", ("summarize text", "summarize", "make a summary", "text summary")),
-            ("text_extract", ("extract fields", "extract information", "extract data", "information extraction")),
-            ("text_classify", ("classify text", "text classification", "categorize text", "classify")),
-            ("text_transform", ("transform text", "change text", "uppercase text", "lowercase text", "normalize whitespace")),
-
-            ("csv_parse", (
-                "parse csv data",
-                "parse csv",
-                "read csv",
-                "csv parsing",
-            )),
-            ("csv_serialize", (
-                "serialize records to csv",
-                "serialize to csv",
-                "write csv",
-                "csv serialization",
-            )),
-            ("schema_inspect", (
-                "inspect dataset schema",
-                "inspect schema",
-                "schema inspection",
-                "infer schema",
-            )),
-            ("data_validate", (
-                "validate data against schema",
-                "validate dataset",
-                "validate records",
-                "data validation",
-            )),
-            ("data_transform", (
-                "transform records",
-                "transform data",
-                "data transformation",
-                "filter records",
-                "rename columns",
-            )),
-            ("data_aggregate", (
-                "aggregate data",
-                "aggregate records",
-                "group and aggregate",
-                "group by data",
-                "data aggregation",
-            )),
-
+            (
+                "job_inspect",
+                ("inspect job", "job status", "inspect execution", "execution status"),
+            ),
+            (
+                "plan_validate",
+                (
+                    "validate plan",
+                    "validate workflow",
+                    "check plan dependencies",
+                    "plan validation",
+                ),
+            ),
+            (
+                "dependency_inspect",
+                (
+                    "inspect dependencies",
+                    "dependency graph",
+                    "dependency analysis",
+                    "workflow dependencies",
+                ),
+            ),
+            (
+                "retry_policy",
+                ("retry policy", "should retry", "retry decision", "retry operation"),
+            ),
+            (
+                "execution_summary",
+                (
+                    "execution summary",
+                    "summarize execution",
+                    "job summary",
+                    "execution results",
+                ),
+            ),
+            (
+                "operational_diagnose",
+                (
+                    "diagnose job",
+                    "diagnose execution",
+                    "operational diagnosis",
+                    "debug job",
+                ),
+            ),
+            (
+                "prompt_construct",
+                (
+                    "construct prompt",
+                    "build prompt",
+                    "create prompt",
+                    "prompt construction",
+                ),
+            ),
+            (
+                "text_generate",
+                ("generate text", "generate response", "write text", "text generation"),
+            ),
+            (
+                "text_summarize",
+                ("summarize text", "summarize", "make a summary", "text summary"),
+            ),
+            (
+                "text_extract",
+                (
+                    "extract fields",
+                    "extract information",
+                    "extract data",
+                    "information extraction",
+                ),
+            ),
+            (
+                "text_classify",
+                ("classify text", "text classification", "categorize text", "classify"),
+            ),
+            (
+                "text_transform",
+                (
+                    "transform text",
+                    "change text",
+                    "uppercase text",
+                    "lowercase text",
+                    "normalize whitespace",
+                ),
+            ),
+            (
+                "csv_parse",
+                (
+                    "parse csv data",
+                    "parse csv",
+                    "read csv",
+                    "csv parsing",
+                ),
+            ),
+            (
+                "csv_serialize",
+                (
+                    "serialize records to csv",
+                    "serialize to csv",
+                    "write csv",
+                    "csv serialization",
+                ),
+            ),
+            (
+                "schema_inspect",
+                (
+                    "inspect dataset schema",
+                    "inspect schema",
+                    "schema inspection",
+                    "infer schema",
+                ),
+            ),
+            (
+                "data_validate",
+                (
+                    "validate data against schema",
+                    "validate dataset",
+                    "validate records",
+                    "data validation",
+                ),
+            ),
+            (
+                "data_transform",
+                (
+                    "transform records",
+                    "transform data",
+                    "data transformation",
+                    "filter records",
+                    "rename columns",
+                ),
+            ),
+            (
+                "data_aggregate",
+                (
+                    "aggregate data",
+                    "aggregate records",
+                    "group and aggregate",
+                    "group by data",
+                    "data aggregation",
+                ),
+            ),
             (
                 "data_statistics",
                 (

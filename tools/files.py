@@ -62,7 +62,9 @@ def _validate_raw_path(raw: str) -> None:
             raise ValueError("Trailing dot or space in path component")
         # ADS check: colon only allowed in drive letter at index 0 (e.g. C:)
         if ":" in part:
-            if not (idx == 0 and len(part) == 2 and part[0].isalpha() and part[1] == ":"):
+            if not (
+                idx == 0 and len(part) == 2 and part[0].isalpha() and part[1] == ":"
+            ):
                 raise PermissionError("Alternate Data Streams (:) are not allowed")
         stem = part.split(".")[0].upper()
         if stem in _RESERVED_NAMES:
@@ -204,13 +206,15 @@ def list_dir(arguments: dict) -> Any:
         if not _is_within_roots(p, roots):
             continue
         stat = p.stat()
-        entries.append({
-            "name": p.name,
-            "path": str(p),
-            "is_dir": p.is_dir(),
-            "size": stat.st_size,
-            "modified": stat.st_mtime,
-        })
+        entries.append(
+            {
+                "name": p.name,
+                "path": str(p),
+                "is_dir": p.is_dir(),
+                "size": stat.st_size,
+                "modified": stat.st_mtime,
+            }
+        )
     return {"entries": entries, "count": len(entries)}
 
 
@@ -223,6 +227,7 @@ def delete_file(arguments: dict) -> Any:
         return {"deleted": True, "path": str(path)}
     elif path.is_dir():
         import shutil
+
         shutil.rmtree(path)
         return {"deleted": True, "path": str(path)}
     else:
@@ -238,63 +243,137 @@ def make_dir(arguments: dict) -> Any:
 
 
 def register(registry: CapabilityRegistry) -> None:
-    registry.register(Capability(
-        name="files.read",
-        description="Read file content",
-        input_schema={"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
-        output_schema={"type": "object", "properties": {"content": {"type": "string"}, "size": {"type": "integer"}}},
-        permissions=["fs.read"],
-        risk="low",
-        executor=read_file,
-        idempotent=True,
-    ))
-    registry.register(Capability(
-        name="files.write",
-        description="Write file content (overwrites)",
-        input_schema={"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}}, "required": ["path"]},
-        output_schema={"type": "object", "properties": {"written": {"type": "integer"}, "path": {"type": "string"}}},
-        permissions=["fs.write"],
-        risk="medium",
-        executor=write_file,
-        idempotent=False,
-    ))
-    registry.register(Capability(
-        name="files.append",
-        description="Append to file",
-        input_schema={"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}}, "required": ["path"]},
-        output_schema={"type": "object", "properties": {"appended": {"type": "integer"}, "path": {"type": "string"}}},
-        permissions=["fs.write"],
-        risk="medium",
-        executor=append_file,
-        idempotent=False,
-    ))
-    registry.register(Capability(
-        name="files.list",
-        description="List directory entries",
-        input_schema={"type": "object", "properties": {"path": {"type": "string"}}},
-        output_schema={"type": "object", "properties": {"entries": {"type": "array"}, "count": {"type": "integer"}}},
-        permissions=["fs.read"],
-        risk="low",
-        executor=list_dir,
-        idempotent=True,
-    ))
-    registry.register(Capability(
-        name="files.delete",
-        description="Delete file or directory",
-        input_schema={"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
-        output_schema={"type": "object", "properties": {"deleted": {"type": "boolean"}, "path": {"type": "string"}}},
-        permissions=["fs.write"],
-        risk="high",
-        executor=delete_file,
-        idempotent=False,
-    ))
-    registry.register(Capability(
-        name="files.mkdir",
-        description="Create directory",
-        input_schema={"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]},
-        output_schema={"type": "object", "properties": {"created": {"type": "boolean"}, "path": {"type": "string"}}},
-        permissions=["fs.write"],
-        risk="low",
-        executor=make_dir,
-        idempotent=True,
-    ))
+    registry.register(
+        Capability(
+            name="files.read",
+            description="Read file content",
+            input_schema={
+                "type": "object",
+                "properties": {"path": {"type": "string"}},
+                "required": ["path"],
+            },
+            output_schema={
+                "type": "object",
+                "properties": {
+                    "content": {"type": "string"},
+                    "size": {"type": "integer"},
+                },
+            },
+            permissions=["fs.read"],
+            risk="low",
+            executor=read_file,
+            idempotent=True,
+        )
+    )
+    registry.register(
+        Capability(
+            name="files.write",
+            description="Write file content (overwrites)",
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string"},
+                    "content": {"type": "string"},
+                },
+                "required": ["path"],
+            },
+            output_schema={
+                "type": "object",
+                "properties": {
+                    "written": {"type": "integer"},
+                    "path": {"type": "string"},
+                },
+            },
+            permissions=["fs.write"],
+            risk="medium",
+            executor=write_file,
+            idempotent=False,
+        )
+    )
+    registry.register(
+        Capability(
+            name="files.append",
+            description="Append to file",
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string"},
+                    "content": {"type": "string"},
+                },
+                "required": ["path"],
+            },
+            output_schema={
+                "type": "object",
+                "properties": {
+                    "appended": {"type": "integer"},
+                    "path": {"type": "string"},
+                },
+            },
+            permissions=["fs.write"],
+            risk="medium",
+            executor=append_file,
+            idempotent=False,
+        )
+    )
+    registry.register(
+        Capability(
+            name="files.list",
+            description="List directory entries",
+            input_schema={"type": "object", "properties": {"path": {"type": "string"}}},
+            output_schema={
+                "type": "object",
+                "properties": {
+                    "entries": {"type": "array"},
+                    "count": {"type": "integer"},
+                },
+            },
+            permissions=["fs.read"],
+            risk="low",
+            executor=list_dir,
+            idempotent=True,
+        )
+    )
+    registry.register(
+        Capability(
+            name="files.delete",
+            description="Delete file or directory",
+            input_schema={
+                "type": "object",
+                "properties": {"path": {"type": "string"}},
+                "required": ["path"],
+            },
+            output_schema={
+                "type": "object",
+                "properties": {
+                    "deleted": {"type": "boolean"},
+                    "path": {"type": "string"},
+                },
+            },
+            permissions=["fs.write"],
+            risk="high",
+            executor=delete_file,
+            idempotent=False,
+        )
+    )
+    registry.register(
+        Capability(
+            name="files.mkdir",
+            description="Create directory",
+            input_schema={
+                "type": "object",
+                "properties": {"path": {"type": "string"}},
+                "required": ["path"],
+            },
+            output_schema={
+                "type": "object",
+                "properties": {
+                    "created": {"type": "boolean"},
+                    "path": {"type": "string"},
+                },
+            },
+            permissions=["fs.write"],
+            risk="low",
+            executor=make_dir,
+            idempotent=True,
+        )
+    )

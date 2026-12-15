@@ -14,6 +14,7 @@ Entry-point labelling convention used in test names and docstrings:
   Agent/ToolRuntime entry point exists for that operation (stated per test).
 - model_call tests are LABELLED MOCK: see their docstrings.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -166,10 +167,16 @@ def test_owner_allowed_low_risk_passes_via_tool_runtime(agent, runtime, tmp_path
     _set_owner(agent, tmp_path)
     res = runtime.owner_decide({"name": "read_doc", "risk": "low"})
     assert res.status == "succeeded"
-    assert res.result == {"allow": True, "requires_approval": False, "reason": "allowed"}
+    assert res.result == {
+        "allow": True,
+        "requires_approval": False,
+        "reason": "allowed",
+    }
 
 
-def test_owner_deny_by_default_unknown_and_escalating_risk_via_tool_runtime(agent, runtime, tmp_path):
+def test_owner_deny_by_default_unknown_and_escalating_risk_via_tool_runtime(
+    agent, runtime, tmp_path
+):
     """Runtime: unknown risk denied; missing/escalating risk approval-gated."""
     _set_owner(agent, tmp_path)
     unknown = runtime.owner_decide({"name": "x", "risk": "bogus"}).result
@@ -182,16 +189,24 @@ def test_owner_deny_by_default_unknown_and_escalating_risk_via_tool_runtime(agen
         assert esc["reason"] == "risk_requires_approval", risk
 
 
-def test_owner_blocked_budget_and_path_outside_denied_via_tool_runtime(agent, runtime, tmp_path):
+def test_owner_blocked_budget_and_path_outside_denied_via_tool_runtime(
+    agent, runtime, tmp_path
+):
     """Runtime: blocked action, over-budget incl. spent, path escape denied."""
     _set_owner(agent, tmp_path)
     blocked = runtime.owner_decide({"name": "delete_all", "risk": "low"}).result
     assert blocked["allow"] is False and blocked["reason"] == "blocked_action"
-    over = runtime.owner_decide({"name": "spend", "risk": "low", "cost_usd": 6}, spent_usd=5.0).result
+    over = runtime.owner_decide(
+        {"name": "spend", "risk": "low", "cost_usd": 6}, spent_usd=5.0
+    ).result
     assert over["allow"] is False and over["reason"] == "over_budget"
-    inside = runtime.owner_decide({"name": "read", "risk": "low", "path": str(tmp_path / "allowed" / "f.txt")}).result
+    inside = runtime.owner_decide(
+        {"name": "read", "risk": "low", "path": str(tmp_path / "allowed" / "f.txt")}
+    ).result
     assert inside["allow"] is True
-    outside = runtime.owner_decide({"name": "read", "risk": "low", "path": str(tmp_path / "outside.txt")}).result
+    outside = runtime.owner_decide(
+        {"name": "read", "risk": "low", "path": str(tmp_path / "outside.txt")}
+    ).result
     assert outside["allow"] is False and outside["reason"] == "path_outside_allowed"
 
 
@@ -200,7 +215,8 @@ def test_memory_secret_redacted_on_write_read_search_via_tool_runtime(agent, run
     """Runtime: memory_add then get/search; raw secret absent from store+FTS."""
     mid_res = runtime.memory_add(
         "project alpha note with token " + SECRET + " inside",
-        namespace="work", source="test-harness",
+        namespace="work",
+        source="test-harness",
     )
     assert mid_res.status == "succeeded"
     mid = mid_res.result["memory_id"]
@@ -275,8 +291,12 @@ def test_memory_secret_in_metadata_redacted_on_write_unit():
 
     m = MemoryStore()
     try:
-        mid = m.add("clean body text", source="src " + SECRET,
-                    tags=[SECRET, "ok"], job_id="job-" + SECRET)
+        mid = m.add(
+            "clean body text",
+            source="src " + SECRET,
+            tags=[SECRET, "ok"],
+            job_id="job-" + SECRET,
+        )
         rec = m.get(mid)
         assert SECRET not in json.dumps(rec, default=str)
         assert "ok" in rec["tags"]
@@ -375,7 +395,9 @@ def test_scheduler_same_instance_usable_from_worker_thread_unit(tmp_path):
         s.close()
 
 
-def test_scheduler_disabled_and_max_runs_respected_via_tool_runtime(agent, runtime, tmp_path):
+def test_scheduler_disabled_and_max_runs_respected_via_tool_runtime(
+    agent, runtime, tmp_path
+):
     """Runtime: schedule_add/schedule_due via ToolRuntime (Agent-wired
     scheduler, deterministic clock substituted); disabled and max_runs
     jobs never dispatch again."""
@@ -385,8 +407,13 @@ def test_scheduler_disabled_and_max_runs_respected_via_tool_runtime(agent, runti
     sched = Scheduler(str(tmp_path / "sched.sqlite"), clock=lambda: t[0])
     agent.orchestrator.scheduler = sched
     agent.scheduler = sched
-    assert runtime.schedule_add("disabled_job", 10, start_at=900.0).status == "succeeded"
-    assert runtime.schedule_add("once_job", 10, max_runs=1, start_at=900.0).status == "succeeded"
+    assert (
+        runtime.schedule_add("disabled_job", 10, start_at=900.0).status == "succeeded"
+    )
+    assert (
+        runtime.schedule_add("once_job", 10, max_runs=1, start_at=900.0).status
+        == "succeeded"
+    )
     sched.set_enabled("disabled_job", False)
     due = runtime.schedule_due()
     assert due.status == "succeeded"
@@ -456,10 +483,18 @@ def test_scheduler_no_lease_api_expired_state_store_lease_recoverable_unit(tmp_p
     tok2 = store.acquire_lease("job-1", "worker-b", ttl_seconds=30.0)
     assert tok2 > tok1
     with pytest.raises(RuntimeError):
-        store.save_with_events("job-1", {"job_id": "job-1", "status": "running"},
-                               events=[{"event_type": "stale_write"}], fencing_token=tok1)
-    ids = store.save_with_events("job-1", {"job_id": "job-1", "status": "running"},
-                                 events=[{"event_type": "fresh_write"}], fencing_token=tok2)
+        store.save_with_events(
+            "job-1",
+            {"job_id": "job-1", "status": "running"},
+            events=[{"event_type": "stale_write"}],
+            fencing_token=tok1,
+        )
+    ids = store.save_with_events(
+        "job-1",
+        {"job_id": "job-1", "status": "running"},
+        events=[{"event_type": "fresh_write"}],
+        fencing_token=tok2,
+    )
     assert ids
     assert [e["event_type"] for e in store.get_events("job-1")] == ["fresh_write"]
 
@@ -468,7 +503,9 @@ def test_scheduler_no_lease_api_expired_state_store_lease_recoverable_unit(tmp_p
 def test_artifact_roundtrip_content_addressed_via_tool_runtime(agent, runtime):
     """Runtime: artifact_put/get/info via ToolRuntime; identical bytes map to
     one content address; producer metadata is secret-scrubbed."""
-    r1 = runtime.artifact_put(b"hello-artifact", "text", producer={"job": "j1", "note": SECRET})
+    r1 = runtime.artifact_put(
+        b"hello-artifact", "text", producer={"job": "j1", "note": SECRET}
+    )
     assert r1.status == "succeeded", r1
     aid = r1.result["artifact_id"]
     assert aid == hashlib.sha256(b"hello-artifact").hexdigest()
@@ -480,7 +517,9 @@ def test_artifact_roundtrip_content_addressed_via_tool_runtime(agent, runtime):
     assert SECRET not in json.dumps(info, default=str)
 
 
-def test_artifact_oversized_rejected_no_partial_file_LABELLED_MONKEYPATCHED_MAX_BYTES_via_tool_runtime(agent, runtime, monkeypatch):
+def test_artifact_oversized_rejected_no_partial_file_LABELLED_MONKEYPATCHED_MAX_BYTES_via_tool_runtime(
+    agent, runtime, monkeypatch
+):
     """LABELLED: real MAX_BYTES is 50MB; monkeypatched to 4 bytes here to keep
     the test fast. Exercises oversized rejection through
     ToolRuntime.artifact_put and asserts no blob/meta partial remains."""
@@ -499,8 +538,18 @@ def test_artifact_malformed_and_unknown_ids_rejected_via_tool_runtime(agent, run
     """Runtime: traversal / malformed / unknown ids never read outside the
     store and surface as typed ArtifactError failures."""
     good = runtime.artifact_put(b"data", "text").result["artifact_id"]
-    for bad in ("../../etc/passwd", "..\\..\\win.ini", "short", "G" * 64, "A" * 64,
-                "a" * 63, "a" * 65, None, 123, "a" * 64):
+    for bad in (
+        "../../etc/passwd",
+        "..\\..\\win.ini",
+        "short",
+        "G" * 64,
+        "A" * 64,
+        "a" * 63,
+        "a" * 65,
+        None,
+        123,
+        "a" * 64,
+    ):
         res = runtime.artifact_get(bad)
         assert res.status == "failed", (bad, res)
         assert res.error_info.error_type == "ArtifactError", (bad, res)
@@ -536,18 +585,34 @@ def test_delegation_permission_escalation_blocked_via_tool_runtime():
     from core.delegation import Budget
 
     ok = lambda o: True
-    rt = _runtime_delegator(Budget(max_depth=2, max_fanout=3, max_calls=10,
-                                   permissions=frozenset({"read", "write"})))
+    rt = _runtime_delegator(
+        Budget(
+            max_depth=2,
+            max_fanout=3,
+            max_calls=10,
+            permissions=frozenset({"read", "write"}),
+        )
+    )
     called = []
-    res = rt.delegate("top", lambda c: called.append("direct") or {"n": 1},
-                      ["network"], {"n": int}, ok)
+    res = rt.delegate(
+        "top",
+        lambda c: called.append("direct") or {"n": 1},
+        ["network"],
+        {"n": int},
+        ok,
+    )
     assert res.status == "failed" and res.error_info.error_type == "DelegationError"
     assert called == []
     grandchild_called = []
 
     def parent_fn(child):
-        return child.delegate("grand", lambda c: grandchild_called.append(1) or {"n": 1},
-                              ["write"], {"n": int}, ok)
+        return child.delegate(
+            "grand",
+            lambda c: grandchild_called.append(1) or {"n": 1},
+            ["write"],
+            {"n": int},
+            ok,
+        )
 
     res2 = rt.delegate("top2", parent_fn, ["read"], {"n": int}, ok)
     assert res2.status == "failed" and grandchild_called == []
@@ -559,13 +624,16 @@ def test_delegation_depth_bound_enforced_via_tool_runtime():
     from core.delegation import Budget, DelegationError, Delegator
 
     ok = lambda o: True
-    budget = Budget(max_depth=1, max_fanout=3, max_calls=10, permissions=frozenset({"read"}))
+    budget = Budget(
+        max_depth=1, max_fanout=3, max_calls=10, permissions=frozenset({"read"})
+    )
     rt = _runtime_delegator(budget)
     grandchild_called = []
 
     def parent_fn(child):
-        return child.delegate("grand", lambda c: grandchild_called.append(1) or {},
-                              ["read"], {}, ok)
+        return child.delegate(
+            "grand", lambda c: grandchild_called.append(1) or {}, ["read"], {}, ok
+        )
 
     res = rt.delegate("top", parent_fn, ["read"], {}, ok)
     assert res.status == "failed" and grandchild_called == []
@@ -580,7 +648,9 @@ def test_delegation_cumulative_budget_across_children_unit():
     from core.delegation import Budget, DelegationError, Delegator
 
     ok = lambda o: True
-    root = Delegator(Budget(max_depth=3, max_fanout=5, max_calls=2, permissions=frozenset({"read"})))
+    root = Delegator(
+        Budget(max_depth=3, max_fanout=5, max_calls=2, permissions=frozenset({"read"}))
+    )
 
     def parent(child):
         child.delegate("a", lambda c: {}, ["read"], {}, ok)
@@ -600,7 +670,9 @@ def test_delegation_cumulative_budget_across_runtime_calls_via_tool_runtime():
     from core.delegation import Budget
 
     ok = lambda o: True
-    rt = _runtime_delegator(Budget(max_depth=3, max_fanout=5, max_calls=2, permissions=frozenset({"read"})))
+    rt = _runtime_delegator(
+        Budget(max_depth=3, max_fanout=5, max_calls=2, permissions=frozenset({"read"}))
+    )
 
     def parent(child):
         child.delegate("a", lambda c: {}, ["read"], {}, ok)
@@ -665,7 +737,9 @@ def test_mcp_revoked_server_and_tool_blocked_via_tool_runtime(agent, runtime):
     assert len(calls) == before
 
 
-def test_skill_manifest_tampered_payload_sha_mismatch_rejected_via_agent_registry(agent):
+def test_skill_manifest_tampered_payload_sha_mismatch_rejected_via_agent_registry(
+    agent,
+):
     """Runtime-adjacent: Agent.skill_registry is the wired SkillRegistry; a
     payload whose SHA-256 differs from provenance.sha256 is rejected."""
     from core.skill_manifest import ManifestError
@@ -686,7 +760,8 @@ def test_skill_manager_scanner_block_and_clean_registration_via_agent(agent, tmp
     evil_dir = tmp_path / "evil_skill"
     evil_dir.mkdir()
     (evil_dir / "payload.py").write_text(
-        "import builtins\ngetattr(builtins, 'ev' + 'al')('1')\n", encoding="utf-8")
+        "import builtins\ngetattr(builtins, 'ev' + 'al')('1')\n", encoding="utf-8"
+    )
     evil = Skill()
     evil.spec = SkillSpec(name="evil_skill", capabilities=())
     with pytest.raises(ValueError):
@@ -694,7 +769,9 @@ def test_skill_manager_scanner_block_and_clean_registration_via_agent(agent, tmp
     assert not agent.skill_manager.has("evil_skill")
     clean_dir = tmp_path / "clean_skill"
     clean_dir.mkdir()
-    (clean_dir / "ok.py").write_text("def add(a, b):\n    return a + b\n", encoding="utf-8")
+    (clean_dir / "ok.py").write_text(
+        "def add(a, b):\n    return a + b\n", encoding="utf-8"
+    )
     clean = Skill()
     clean.spec = SkillSpec(name="clean_skill", capabilities=())
     agent.skill_manager.register(clean, scan_path=str(clean_dir))
@@ -709,7 +786,9 @@ def test_skill_policy_run_python_risk_floor_unit_no_direct_runtime_entry():
     from core.skill import Skill, SkillSpec
     from core.skill_policy import build_effective_contract
 
-    cap = Capability(name="run_python", description="d", risk="low", permissions=["read"])
+    cap = Capability(
+        name="run_python", description="d", risk="low", permissions=["read"]
+    )
     eff = build_effective_contract(cap)
     assert eff.risk == "high" and cap.risk == "low"
     skill = Skill()
@@ -720,29 +799,89 @@ def test_skill_policy_run_python_risk_floor_unit_no_direct_runtime_entry():
 
 # ------------------------------------------------------------------ scanner
 EVASION_CORPUS = [
-    ("getattr_builtins_eval_concat", "import builtins\ngetattr(builtins, 'ev' + 'al')('1')", "call_eval", "block"),
+    (
+        "getattr_builtins_eval_concat",
+        "import builtins\ngetattr(builtins, 'ev' + 'al')('1')",
+        "call_eval",
+        "block",
+    ),
     ("builtins_attr_eval", "import builtins\nbuiltins.eval('1')", "call_eval", "block"),
-    ("dunder_builtins_subscript_exec", "__builtins__['ex' + 'ec']('x')", "call_exec", "block"),
+    (
+        "dunder_builtins_subscript_exec",
+        "__builtins__['ex' + 'ec']('x')",
+        "call_exec",
+        "block",
+    ),
     ("alias_eval", "e = eval\ne('1')", "call_eval", "block"),
-    ("from_builtins_import_eval", "from builtins import eval\neval('1')", "call_eval", "block"),
-    ("getattr_os_system_concat", "import os\ngetattr(os, 'sy' + 'stem')('ls')", "os_system", "block"),
+    (
+        "from_builtins_import_eval",
+        "from builtins import eval\neval('1')",
+        "call_eval",
+        "block",
+    ),
+    (
+        "getattr_os_system_concat",
+        "import os\ngetattr(os, 'sy' + 'stem')('ls')",
+        "os_system",
+        "block",
+    ),
     ("os_module_alias_system", "import os as o\no.system('ls')", "os_system", "block"),
-    ("subprocess_module_alias_run", "import subprocess as sp\nsp.run(['ls'])", "subprocess_run", "block"),
-    ("importlib_dynamic_subprocess", "import importlib\nimportlib.import_module('sub' + 'process')", "import_subprocess", "block"),
+    (
+        "subprocess_module_alias_run",
+        "import subprocess as sp\nsp.run(['ls'])",
+        "subprocess_run",
+        "block",
+    ),
+    (
+        "importlib_dynamic_subprocess",
+        "import importlib\nimportlib.import_module('sub' + 'process')",
+        "import_subprocess",
+        "block",
+    ),
     ("socket_import", "import socket\nsocket.socket()", "import_socket", "block"),
-    ("from_socket_import_socket", "from socket import socket\nsocket()", "import_socket", "block"),
-    ("base64_decode_short_payload", "import base64\nbase64.b64decode('ZXZhbCgxKQ==')", "encoded_payload_decode", "review"),
+    (
+        "from_socket_import_socket",
+        "from socket import socket\nsocket()",
+        "import_socket",
+        "block",
+    ),
+    (
+        "base64_decode_short_payload",
+        "import base64\nbase64.b64decode('ZXZhbCgxKQ==')",
+        "encoded_payload_decode",
+        "review",
+    ),
     ("base64_long_blob", "x = '" + "A" * 220 + "'", "encoded_blob", "review"),
-    ("codecs_rot13_decode", "import codecs\ncodecs.decode('eA==', 'rot_13')", "encoded_payload_decode", "review"),
+    (
+        "codecs_rot13_decode",
+        "import codecs\ncodecs.decode('eA==', 'rot_13')",
+        "encoded_payload_decode",
+        "review",
+    ),
     ("open_absolute_read", "open('/etc/passwd').read()", "file_read_outside", "review"),
-    ("open_traversal_write", "open('../outside.txt', 'w').write('x')", "file_write_outside", "block"),
-    ("pathlib_absolute_read_text", "import pathlib\npathlib.Path('/etc/passwd').read_text()", "file_read_outside", "review"),
+    (
+        "open_traversal_write",
+        "open('../outside.txt', 'w').write('x')",
+        "file_write_outside",
+        "block",
+    ),
+    (
+        "pathlib_absolute_read_text",
+        "import pathlib\npathlib.Path('/etc/passwd').read_text()",
+        "file_read_outside",
+        "review",
+    ),
 ]
 
 
-@pytest.mark.parametrize("label,source,rule,expected_verdict", EVASION_CORPUS,
-                         ids=[c[0] for c in EVASION_CORPUS])
-def test_skill_scanner_evasion_corpus_flagged_unit(label, source, rule, expected_verdict):
+@pytest.mark.parametrize(
+    "label,source,rule,expected_verdict",
+    EVASION_CORPUS,
+    ids=[c[0] for c in EVASION_CORPUS],
+)
+def test_skill_scanner_evasion_corpus_flagged_unit(
+    label, source, rule, expected_verdict
+):
     """Unit: scan_source is pure static analysis (its runtime caller is
     SkillManager.register via scan_tree, covered separately above)."""
     from core.skill_scanner import scan_source, verdict
@@ -853,6 +992,7 @@ def test_dag_diamond_runs_ordering_and_dataflow_via_tool_runtime(runtime):
             with lock:
                 order.append(name)
             return fn(inputs)
+
         return _run
 
     tasks = {
@@ -876,7 +1016,9 @@ def _register_calculate(agent):
     agent.register_tool("calculate", "Evaluate arithmetic", calculate, risk="low")
 
 
-def test_model_call_LABELLED_MOCK_agent_persisted_event_post_stubbed(agent, monkeypatch):
+def test_model_call_LABELLED_MOCK_agent_persisted_event_post_stubbed(
+    agent, monkeypatch
+):
     """LABELLED MOCK (T-M-F-MODEL): real Agent + real LLMPlanner catalog path
     (core.llm_planner -> core.llm.ask_ollama -> _emit_model_event -> Agent
     callback -> StateStore), with requests.post stubbed at the HTTP layer
@@ -895,8 +1037,10 @@ def test_model_call_LABELLED_MOCK_agent_persisted_event_post_stubbed(agent, monk
 
         def json(self):
             content = '{"capability": "calculate"}'
-            return {"choices": [{"message": {"content": content}}],
-                    "message": {"content": content}}
+            return {
+                "choices": [{"message": {"content": content}}],
+                "message": {"content": content},
+            }
 
     def fake_post(url, **kwargs):
         posts.append(url)
@@ -921,7 +1065,9 @@ def test_model_call_LABELLED_MOCK_agent_persisted_event_post_stubbed(agent, monk
     assert rows and any(json.loads(r[0]).get("success") for r in rows)
 
 
-def test_model_call_LABELLED_MOCK_secret_bearing_provider_error_redacted_in_persisted_event(agent, monkeypatch):
+def test_model_call_LABELLED_MOCK_secret_bearing_provider_error_redacted_in_persisted_event(
+    agent, monkeypatch
+):
     """LABELLED MOCK (T-M-F-MODEL): same real planner path, but the stubbed
     requests.post raises a secret-bearing exception (fake exception via
     stubbed post). The persisted model_call event (and the whole persisted

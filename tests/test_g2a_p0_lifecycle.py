@@ -1,4 +1,5 @@
 """G2a P0 tests: error redaction, atomic state+events, leases/fencing, idempotency-key forwarding."""
+
 import inspect
 import json
 import os
@@ -28,7 +29,9 @@ class FailingValidatorTests(unittest.TestCase):
             def calculate(expression: str) -> str:
                 return "5"
 
-            agent.register_tool("calculate", "Evaluate arithmetic", calculate, risk="low")
+            agent.register_tool(
+                "calculate", "Evaluate arithmetic", calculate, risk="low"
+            )
 
             class LeakyVerifier:
                 def verify(self, result):
@@ -38,8 +41,12 @@ class FailingValidatorTests(unittest.TestCase):
             state = agent.run("calculate 2 + 3")
             self.assertEqual(state.status, "failed")
 
-            events_dump = json.dumps(agent.get_execution_history(state.job_id), default=str)
-            state_dump = json.dumps(agent.orchestrator.state_store.load(state.job_id), default=str)
+            events_dump = json.dumps(
+                agent.get_execution_history(state.job_id), default=str
+            )
+            state_dump = json.dumps(
+                agent.orchestrator.state_store.load(state.job_id), default=str
+            )
             self.assertNotIn(CANARY_SECRET, events_dump)
             self.assertNotIn(CANARY_SECRET, state_dump)
 
@@ -115,11 +122,25 @@ class IdempotencyForwardingTests(unittest.TestCase):
             def calculate(expression: str) -> str:
                 return "5"
 
-            agent.register_tool("calculate", "Evaluate arithmetic", calculate, risk="low", idempotent=True)
+            agent.register_tool(
+                "calculate",
+                "Evaluate arithmetic",
+                calculate,
+                risk="low",
+                idempotent=True,
+            )
             # Replace runtime's registry lookup with our Tool that accepts idempotency_key
             tool_obj = IdempotentTool()
             agent.orchestrator.tool_runtime = ToolRuntime(
-                type("Reg", (), {"has": lambda self, n: n == "calculate", "get_tool": lambda self, n: tool_obj, "get": lambda self, n: tool_obj})()
+                type(
+                    "Reg",
+                    (),
+                    {
+                        "has": lambda self, n: n == "calculate",
+                        "get_tool": lambda self, n: tool_obj,
+                        "get": lambda self, n: tool_obj,
+                    },
+                )()
             )
             agent.orchestrator.executor.runtime = agent.orchestrator.tool_runtime
 
@@ -139,7 +160,9 @@ class IdempotencyForwardingTests(unittest.TestCase):
                 calls["n"] += 1
                 return "5"
 
-            agent.register_tool("calculate", "Evaluate arithmetic", calculate, risk="low")
+            agent.register_tool(
+                "calculate", "Evaluate arithmetic", calculate, risk="low"
+            )
             state = agent.run("calculate 2 + 3")
             self.assertEqual(state.status, "completed")
             # Simulate incomplete step with existing SUCCEEDED execution and resume

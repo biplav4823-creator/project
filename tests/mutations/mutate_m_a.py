@@ -1,5 +1,6 @@
 #!/usr/bin/env python
 """R5 Mutation proof for M-A (core/redact.py)."""
+
 import pathlib
 import subprocess
 import sys
@@ -19,7 +20,16 @@ try:
         assert old in ORIG, f"Target string not found for mutation {name}"
         TARGET.write_text(ORIG.replace(old, new, 1), encoding="utf-8")
         res = subprocess.run(
-            [sys.executable, "-B", "-m", "pytest", "tests/test_m_a_redaction.py", "-q", "-p", "no:randomly"],
+            [
+                sys.executable,
+                "-B",
+                "-m",
+                "pytest",
+                "tests/test_m_a_redaction.py",
+                "-q",
+                "-p",
+                "no:randomly",
+            ],
             cwd=ROOT,
             capture_output=True,
             text=True,

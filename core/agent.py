@@ -25,7 +25,6 @@ from core.skill_manifest import SkillRegistry, McpAllowlist, validate_manifest
 
 
 class Agent:
-
     def __init__(
         self,
         *,
@@ -62,6 +61,7 @@ class Agent:
         self.mcp_allowlist = McpAllowlist(self._mcp_transport)
 
         from .skill_manager import SkillManager
+
         self.skill_manager = SkillManager(self.capabilities, self.skill_registry)
 
         # Core components
@@ -71,9 +71,8 @@ class Agent:
         self.explainer = Explainer()
 
         from .llm_planner import LLMPlanner
-        self.planner = LLMPlanner(
-            Planner(self.capabilities, self.skill_manager)
-        )
+
+        self.planner = LLMPlanner(Planner(self.capabilities, self.skill_manager))
 
         self.orchestrator = Orchestrator(
             planner=self.planner,
@@ -94,12 +93,15 @@ class Agent:
 
         # Wire model-call event emission to state store
         from .llm import set_model_event_callback
-        set_model_event_callback(lambda event: self.orchestrator.state_store.record_event(
-            job_id=event.get("job_id", "unknown"),
-            event_type=event.get("event_type", "model_call"),
-            step_id=event.get("step_id"),
-            payload=event.get("payload", {}),
-        ))
+
+        set_model_event_callback(
+            lambda event: self.orchestrator.state_store.record_event(
+                job_id=event.get("job_id", "unknown"),
+                event_type=event.get("event_type", "model_call"),
+                step_id=event.get("step_id"),
+                payload=event.get("payload", {}),
+            )
+        )
 
     def _mcp_transport(self, server: str, tool: str, args: dict) -> Any:
         """Transport for MCP calls - to be overridden by user."""
@@ -111,6 +113,7 @@ class Agent:
 
     def get_trace(self, job_id):
         from .trace import build_trace
+
         return build_trace(job_id, self.get_execution_history(job_id))
 
     def discover_capabilities(self, query, limit=5):
@@ -129,11 +132,7 @@ class Agent:
     ):
         import inspect
 
-        tool = Tool(
-            name=name,
-            description=description,
-            function=function
-        )
+        tool = Tool(name=name, description=description, function=function)
 
         self.tools.register(tool)
 
@@ -148,51 +147,30 @@ class Agent:
                     parameter_type = "array"
                     properties[parameter.name] = {
                         "type": "array",
-                        "items": {
-                            "type": "array",
-                            "items": {
-                                "type": "number"
-                            }
-                        }
+                        "items": {"type": "array", "items": {"type": "number"}},
                     }
                 elif parameter.annotation is int:
                     parameter_type = "integer"
-                    properties[parameter.name] = {
-                        "type": parameter_type
-                    }
+                    properties[parameter.name] = {"type": parameter_type}
                 elif parameter.annotation is float:
                     parameter_type = "number"
-                    properties[parameter.name] = {
-                        "type": parameter_type
-                    }
+                    properties[parameter.name] = {"type": parameter_type}
                 elif parameter.annotation is bool:
                     parameter_type = "boolean"
-                    properties[parameter.name] = {
-                        "type": parameter_type
-                    }
+                    properties[parameter.name] = {"type": parameter_type}
                 elif parameter.annotation is dict:
                     parameter_type = "object"
-                    properties[parameter.name] = {
-                        "type": parameter_type
-                    }
+                    properties[parameter.name] = {"type": parameter_type}
                 elif parameter.annotation is list:
                     parameter_type = "array"
-                    properties[parameter.name] = {
-                        "type": parameter_type
-                    }
+                    properties[parameter.name] = {"type": parameter_type}
                 else:
-                    properties[parameter.name] = {
-                        "type": parameter_type
-                    }
+                    properties[parameter.name] = {"type": parameter_type}
 
-                if (
-                    parameter.default is inspect.Parameter.empty
-                    and parameter.kind
-                    in {
-                        inspect.Parameter.POSITIONAL_OR_KEYWORD,
-                        inspect.Parameter.KEYWORD_ONLY,
-                    }
-                ):
+                if parameter.default is inspect.Parameter.empty and parameter.kind in {
+                    inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                    inspect.Parameter.KEYWORD_ONLY,
+                }:
                     required.append(parameter.name)
 
             input_schema = {
@@ -203,9 +181,7 @@ class Agent:
             }
 
         if output_schema is None:
-            output_schema = {
-                "type": "string"
-            }
+            output_schema = {"type": "string"}
 
         self.capabilities.register(
             Capability(
@@ -241,7 +217,7 @@ class Agent:
             factor,
             expand,
             simplify,
-            numerical
+            numerical,
         )
 
         original = text.strip()
@@ -251,10 +227,7 @@ class Agent:
         # 1. PURE ARITHMETIC
         # -----------------------------------------------------
 
-        if re.fullmatch(
-            r"[0-9+\-*/().%\s^]+",
-            s
-        ):
+        if re.fullmatch(r"[0-9+\-*/().%\s^]+", s):
             try:
                 return calculate(original)
             except Exception:
@@ -267,7 +240,7 @@ class Agent:
         m = re.search(
             r"(?:derivative|differentiate|differentiation)"
             r"(?:\s+of)?\s+(.+)",
-            s
+            s,
         )
 
         if m:
@@ -275,9 +248,7 @@ class Agent:
 
             # Remove common wording
             expression = re.sub(
-                r"\s+(with\s+respect\s+to|wrt)\s+[a-z]\s*$",
-                "",
-                expression
+                r"\s+(with\s+respect\s+to|wrt)\s+[a-z]\s*$", "", expression
             )
 
             try:
@@ -292,33 +263,23 @@ class Agent:
         m = re.search(
             r"(?:integral|integrate|integration)"
             r"(?:\s+of)?\s+(.+)",
-            s
+            s,
         )
 
         if m:
-
             expression = m.group(1).strip()
 
             # Detect definite integral:
             # integral of x^2 from 0 to 2
-            definite = re.search(
-                r"(.+?)\s+from\s+(.+?)\s+to\s+(.+)",
-                expression
-            )
+            definite = re.search(r"(.+?)\s+from\s+(.+?)\s+to\s+(.+)", expression)
 
             if definite:
-
                 expr = definite.group(1).strip()
                 lower = definite.group(2).strip()
                 upper = definite.group(3).strip()
 
                 try:
-                    return definite_integral(
-                        expr,
-                        "x",
-                        lower,
-                        upper
-                    )
+                    return definite_integral(expr, "x", lower, upper)
                 except Exception:
                     pass
 
@@ -334,21 +295,16 @@ class Agent:
         m = re.search(
             r"(?:limit)\s+(?:of\s+)?(.+?)"
             r"\s+(?:as|when)\s+([a-zA-Z])\s*(?:->|to)\s*(.+)",
-            s
+            s,
         )
 
         if m:
-
             expression = m.group(1).strip()
             variable = m.group(2).strip()
             point = m.group(3).strip()
 
             try:
-                return limit(
-                    expression,
-                    variable,
-                    point
-                )
+                return limit(expression, variable, point)
             except Exception:
                 pass
 
@@ -359,20 +315,15 @@ class Agent:
         m = re.search(
             r"(?:solve|solution\s+of|find\s+the\s+roots?)"
             r"\s+(.+)",
-            s
+            s,
         )
 
         if m:
-
             expression = m.group(1).strip()
 
             if "=" in expression:
-
                 # Detect variable if possible
-                variables = re.findall(
-                    r"[a-zA-Z]",
-                    expression
-                )
+                variables = re.findall(r"[a-zA-Z]", expression)
 
                 variable = "x"
 
@@ -380,10 +331,7 @@ class Agent:
                     variable = variables[0]
 
                 try:
-                    return solve_equation(
-                        expression,
-                        variable
-                    )
+                    return solve_equation(expression, variable)
                 except Exception:
                     pass
 
@@ -394,11 +342,10 @@ class Agent:
         m = re.search(
             r"(?:factor|factorize|factorise)"
             r"(?:\s+)?(?:the\s+expression\s+)?(.+)",
-            s
+            s,
         )
 
         if m:
-
             expression = m.group(1).strip()
 
             try:
@@ -413,11 +360,10 @@ class Agent:
         m = re.search(
             r"(?:expand)"
             r"(?:\s+)?(?:the\s+expression\s+)?(.+)",
-            s
+            s,
         )
 
         if m:
-
             expression = m.group(1).strip()
 
             try:
@@ -432,11 +378,10 @@ class Agent:
         m = re.search(
             r"(?:simplify)"
             r"(?:\s+)?(?:the\s+expression\s+)?(.+)",
-            s
+            s,
         )
 
         if m:
-
             expression = m.group(1).strip()
 
             try:
@@ -451,11 +396,10 @@ class Agent:
         m = re.search(
             r"(?:numerical value|approximate|approximation)"
             r"(?:\s+of)?\s+(.+)",
-            s
+            s,
         )
 
         if m:
-
             expression = m.group(1).strip()
 
             try:
@@ -471,15 +415,9 @@ class Agent:
 
     def decide(self, user_input):
 
-        capabilities = self.discover_capabilities(
-            user_input,
-            limit=6
-        )
+        capabilities = self.discover_capabilities(user_input, limit=6)
 
-        candidate_names = {
-            capability.name
-            for capability in capabilities
-        }
+        candidate_names = {capability.name for capability in capabilities}
 
         tool_text = "\n".join(
             f"- {capability.name}: {capability.description}"
@@ -537,37 +475,21 @@ Rules:
                 selected_tool = decision.get("tool")
 
                 if selected_tool not in candidate_names:
-                    return {
-                        "action": "answer",
-                        "tool": None,
-                        "arguments": {}
-                    }
+                    return {"action": "answer", "tool": None, "arguments": {}}
 
             return decision
 
         except json.JSONDecodeError:
-
             # Sometimes local models add surrounding text.
-            match = re.search(
-                r"\{.*\}",
-                result,
-                re.DOTALL
-            )
+            match = re.search(r"\{.*\}", result, re.DOTALL)
 
             if match:
-
                 try:
-                    return json.loads(
-                        match.group(0)
-                    )
+                    return json.loads(match.group(0))
                 except Exception:
                     pass
 
-        return {
-            "action": "answer",
-            "tool": None,
-            "arguments": {}
-        }
+        return {"action": "answer", "tool": None, "arguments": {}}
 
     # =========================================================
     # EXECUTION HISTORY

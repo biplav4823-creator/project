@@ -7,6 +7,7 @@ re-raises the original exception verbatim; before this fix that raw text
 `ask_messages`, violating sink #7 (exceptions) and sink #8 (stdout/stderr)
 of docs/THREAT_MODEL.md.
 """
+
 from __future__ import annotations
 
 import base64
@@ -37,8 +38,10 @@ def _assert_redacted(sec: str, text: str) -> None:
 def test_ollama_only_failure_is_redacted():
     sec = _planted()
     combo = f"plain={sec} b64={base64.b64encode(sec.encode()).decode()} url={urllib.parse.quote(sec, safe='')}"
-    with mock.patch.object(llm, "LLM_PROVIDER", "ollama"), \
-         mock.patch.object(llm, "_ask_ollama", side_effect=RuntimeError(combo)):
+    with (
+        mock.patch.object(llm, "LLM_PROVIDER", "ollama"),
+        mock.patch.object(llm, "_ask_ollama", side_effect=RuntimeError(combo)),
+    ):
         with pytest.raises(RuntimeError) as ctx:
             llm.ask_messages([{"role": "user", "content": "hi"}])
     _assert_redacted(sec, str(ctx.value))
@@ -46,8 +49,10 @@ def test_ollama_only_failure_is_redacted():
 
 def test_ollama_only_failure_preserves_redacted_type_without_raw_cause():
     sec = _planted()
-    with mock.patch.object(llm, "LLM_PROVIDER", "ollama"), \
-         mock.patch.object(llm, "_ask_ollama", side_effect=RuntimeError(sec)):
+    with (
+        mock.patch.object(llm, "LLM_PROVIDER", "ollama"),
+        mock.patch.object(llm, "_ask_ollama", side_effect=RuntimeError(sec)),
+    ):
         with pytest.raises(RuntimeError) as ctx:
             llm.ask_messages([{"role": "user", "content": "hi"}])
     # Security invariant wins over raw-cause preservation (reconciled with

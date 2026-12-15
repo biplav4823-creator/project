@@ -10,9 +10,7 @@ from typing import Any
 class StateStore:
     def __init__(self, database_path=None):
         if database_path is None:
-            database_path = (
-                os.getenv("JARVIS_STATE_DB") or "jarvis_state.db"
-            )
+            database_path = os.getenv("JARVIS_STATE_DB") or "jarvis_state.db"
         self.database_path = str(database_path)
         self._initialize()
 
@@ -83,7 +81,11 @@ class StateStore:
             ).fetchone()
             if row is not None:
                 existing_owner, current_token, existing_exp = row
-                if existing_owner and existing_owner != owner_token and existing_exp > now:
+                if (
+                    existing_owner
+                    and existing_owner != owner_token
+                    and existing_exp > now
+                ):
                     raise RuntimeError(
                         f"Job '{job_id}' is already leased by another active worker."
                     )
@@ -213,11 +215,13 @@ class StateStore:
             data = json.loads(state_json)
             if not isinstance(data, dict):
                 continue
-            jobs.append({
-                "job_id": job_id,
-                "status": data.get("status"),
-                "goal": data.get("goal"),
-            })
+            jobs.append(
+                {
+                    "job_id": job_id,
+                    "status": data.get("status"),
+                    "goal": data.get("goal"),
+                }
+            )
 
         return jobs
 

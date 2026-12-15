@@ -6,6 +6,7 @@ NOT enforced: filesystem (no root restriction), network (socket monkeypatch
 is a best-effort egress hint only, easily bypassed), credentials (env vars
 visible to the child except the scrubbed allowlist).
 """
+
 from __future__ import annotations
 
 import os

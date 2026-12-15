@@ -98,10 +98,12 @@ class JobState:
         if self.status == "failed" and not self.failed_steps:
             self.status = "running"
 
-        self.intermediate_results.append({
-            "step": step_id,
-            "result": result,
-        })
+        self.intermediate_results.append(
+            {
+                "step": step_id,
+                "result": result,
+            }
+        )
 
     def wait_for_approval(self, step_id: int, approval: Any):
         step = self.get_step(step_id)
@@ -150,10 +152,12 @@ class JobState:
         if step_id not in self.failed_steps:
             self.failed_steps.append(step_id)
 
-        self.intermediate_results.append({
-            "step": step_id,
-            "error": error,
-        })
+        self.intermediate_results.append(
+            {
+                "step": step_id,
+                "error": error,
+            }
+        )
 
         self.status = "failed"
 
@@ -222,8 +226,7 @@ class JobState:
             interrupts=list(data.get("interrupts", [])),
             approval=data.get("approval"),
             recovery_attempts={
-                int(k): v
-                for k, v in (data.get("recovery_attempts") or {}).items()
+                int(k): v for k, v in (data.get("recovery_attempts") or {}).items()
             },
             max_recovery_attempts=data.get("max_recovery_attempts", 1),
             status=data.get("status", "created"),

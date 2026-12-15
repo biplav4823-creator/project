@@ -1,4 +1,5 @@
 """CP-48: secret-safe traces and metrics. Pure and offline."""
+
 import json
 import tempfile
 import unittest
@@ -9,18 +10,35 @@ from core.trace import build_trace, export_jsonl, redact
 SECRET = "sk-LIVEKEY1234567890"
 
 EVENTS = [
-    {"event_type": "plan_created", "step_id": None,
-     "payload": {"steps": 2, "api_key": SECRET}},
-    {"event_type": "execution_started", "step_id": 1,
-     "timestamp": "2026-11-07T10:00:00+00:00", "payload": {"capability": "calculate"}},
-    {"event_type": "execution_unknown", "step_id": 1,
-     "timestamp": "2026-11-07T10:00:02+00:00",
-     "payload": {"reason": f"Bearer abcdefghijklmnop {SECRET}"}},
-    {"event_type": "execution_started", "step_id": 1,
-     "timestamp": "2026-11-07T10:00:05+00:00", "payload": {}},
+    {
+        "event_type": "plan_created",
+        "step_id": None,
+        "payload": {"steps": 2, "api_key": SECRET},
+    },
+    {
+        "event_type": "execution_started",
+        "step_id": 1,
+        "timestamp": "2026-11-07T10:00:00+00:00",
+        "payload": {"capability": "calculate"},
+    },
+    {
+        "event_type": "execution_unknown",
+        "step_id": 1,
+        "timestamp": "2026-11-07T10:00:02+00:00",
+        "payload": {"reason": f"Bearer abcdefghijklmnop {SECRET}"},
+    },
+    {
+        "event_type": "execution_started",
+        "step_id": 1,
+        "timestamp": "2026-11-07T10:00:05+00:00",
+        "payload": {},
+    },
     {"event_type": "execution_reused", "step_id": 2, "payload": {}},
-    {"event_type": "model_call", "step_id": None,
-     "payload": {"prompt_tokens": 100, "completion_tokens": 20, "cost_usd": 0.0012}},
+    {
+        "event_type": "model_call",
+        "step_id": None,
+        "payload": {"prompt_tokens": 100, "completion_tokens": 20, "cost_usd": 0.0012},
+    },
 ]
 
 
@@ -59,9 +77,18 @@ class TraceTests(unittest.TestCase):
         self.assertIn("model_call", types)
 
     def test_malformed_events_do_not_crash(self):
-        trace = build_trace("j", [{}, {"event_type": None, "payload": "x"},
-                                  {"event_type": "execution_started", "step_id": 1,
-                                   "timestamp": "garbage"}])
+        trace = build_trace(
+            "j",
+            [
+                {},
+                {"event_type": None, "payload": "x"},
+                {
+                    "event_type": "execution_started",
+                    "step_id": 1,
+                    "timestamp": "garbage",
+                },
+            ],
+        )
         self.assertEqual(trace["event_count"], 3)
         self.assertIsNone(trace["steps"]["1"]["latency_seconds"])
 
