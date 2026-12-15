@@ -289,7 +289,7 @@ class ToolRuntime:
         permissions: list[str],
         output_schema: dict[str, type],
         verify: Any,
-    ) -> dict[str, Any]:
+    ) -> dict[str, Any] | ToolExecutionResult:
         """Execute a delegated sub-task with bounded budget and permission inheritance."""
         if self.delegation_budget is None:
             return ToolExecutionResult(

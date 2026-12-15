@@ -13,7 +13,7 @@ import sqlite3
 import threading
 import time
 from collections.abc import Callable
-from typing import Any
+from typing import Any, cast
 
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$")
 MAX_CONSECUTIVE_FAILURES = 3
@@ -78,7 +78,7 @@ class Scheduler:
             except sqlite3.IntegrityError:
                 raise ValueError("name already scheduled") from None
             self._db.commit()
-        return int(cur.lastrowid)
+        return int(cast(int, cur.lastrowid))
 
     def due(self, now: float | None = None) -> list[dict[str, Any]]:
         now = self._clock() if now is None else now
@@ -93,7 +93,7 @@ class Scheduler:
         self, handler: Callable[[dict[str, Any]], Any], now: float | None = None
     ):
         now = self._clock() if now is None else now
-        summary = {"ran": 0, "failed": 0, "disabled": []}
+        summary: dict[str, Any] = {"ran": 0, "failed": 0, "disabled": []}
         for job in self.due(now):
             claimed_next = now + job["interval_seconds"]
             with self._lock:

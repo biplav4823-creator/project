@@ -14,6 +14,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+from typing import Any, cast
 
 DEFAULT_TIMEOUT_SECONDS = 10.0
 MAX_OUTPUT_BYTES = 1_048_576
@@ -151,7 +152,9 @@ def _assign_process_to_job(job, proc: subprocess.Popen) -> None:
     """Assign a started process to a job. Raises _JobObjectError on failure."""
     import ctypes
 
-    ok = ctypes.windll.kernel32.AssignProcessToJobObject(job, int(proc._handle))
+    ok = ctypes.windll.kernel32.AssignProcessToJobObject(
+        job, int(cast(Any, proc)._handle)
+    )
     if not ok:
         raise _JobObjectError("AssignProcessToJobObject", ctypes.get_last_error())
 

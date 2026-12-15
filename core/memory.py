@@ -11,7 +11,7 @@ import re
 import sqlite3
 from collections.abc import Iterable
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 
 from core.redact import redact
 
@@ -97,7 +97,7 @@ class MemoryStore:
             ),
         )
         self._db.commit()
-        return int(cur.lastrowid)
+        return int(cast(int, cur.lastrowid))
 
     def search(
         self, query: str, namespace: str = "default", limit: int = 5

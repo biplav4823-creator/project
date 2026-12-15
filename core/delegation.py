@@ -98,7 +98,7 @@ def compare(
     check: Callable[[Any, Any], bool],
 ) -> dict[str, Any]:
     """Success rate of a single-agent vs delegated strategy on the same tasks."""
-    results = {}
+    results: dict[str, Any] = {}
     for label, strategy in (("single", single), ("delegated", delegated)):
         ok = 0
         for task in tasks:

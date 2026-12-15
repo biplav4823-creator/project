@@ -54,7 +54,8 @@ def build_trace(job_id: str, events: Iterable[dict[str, Any]]) -> dict[str, Any]
 
     for event in events:
         etype = str(event.get("event_type"))
-        payload = event.get("payload") if isinstance(event.get("payload"), dict) else {}
+        raw_payload = event.get("payload")
+        payload: dict[str, Any] = raw_payload if isinstance(raw_payload, dict) else {}
         step_id = event.get("step_id")
         ts = _parse_ts(event.get("timestamp") or event.get("created_at"))
         by_type[etype] += 1
