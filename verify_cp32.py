@@ -24,10 +24,7 @@ def main():
             print(f"[PASS] {query!r} -> {expected_capability}")
         else:
             failures.append((query, expected_capability, actual))
-            print(
-                f"[FAIL] {query!r}: expected {expected_capability!r}, "
-                f"got {actual!r}"
-            )
+            print(f"[FAIL] {query!r}: expected {expected_capability!r}, got {actual!r}")
 
     if failures:
         raise SystemExit(f"CP-32 DISCOVERY VERIFICATION: {len(failures)} failure(s)")
@@ -66,13 +63,9 @@ def main():
             f"got {step['capability']!r}"
         )
         assert step["skill"] == expected_skill, (
-            f"{query!r}: expected skill {expected_skill!r}, "
-            f"got {step['skill']!r}"
+            f"{query!r}: expected skill {expected_skill!r}, got {step['skill']!r}"
         )
-        print(
-            f"[PASS] Planner: {query!r} -> "
-            f"{step['capability']} -> {step['skill']}"
-        )
+        print(f"[PASS] Planner: {query!r} -> {step['capability']} -> {step['skill']}")
 
     print("CP-32 SKILL INTEGRATION VERIFICATION: 3/3 PASSED")
 

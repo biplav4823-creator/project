@@ -1,17 +1,17 @@
 """M-G: Calculator, System tool (F1-hardened), Voice stubs — threat model rows T-M-G-CALC, T-M-G-SYS, T-M-G-VOICE."""
+
 from __future__ import annotations
 
-import os
-import time
-import random
-import string
-import sys
-import math
 import asyncio
+import importlib.util
+import math
+import os
+import random
+import sys
+import time
 from pathlib import Path
 
 import pytest
-
 
 # ---------------------------------------------------------------------------
 # Helpers / fixtures
@@ -62,6 +62,7 @@ def _exec(name: str, args: dict):
 # Calculator tests (T-M-G-CALC)
 # ---------------------------------------------------------------------------
 
+
 class TestCalculatorCorrectness:
     """Calculator: correctness for safe arithmetic vs Python semantics."""
 
@@ -74,11 +75,15 @@ class TestCalculatorCorrectness:
     def test_precedence(self):
         assert _exec("calculator.evaluate", {"expression": "2+3*4"}) == 14
         assert _exec("calculator.evaluate", {"expression": "(2+3)*4"}) == 20
-        assert _exec("calculator.evaluate", {"expression": "2**3**2"}) == 512  # right-associative
+        assert (
+            _exec("calculator.evaluate", {"expression": "2**3**2"}) == 512
+        )  # right-associative
 
     def test_float_operations(self):
-        assert abs(_exec("calculator.evaluate", {"expression": "0.1+0.2"}) - 0.3) < 1e-10
-        assert _exec("calculator.evaluate", {"expression": "1/3"}) == 1/3
+        assert (
+            abs(_exec("calculator.evaluate", {"expression": "0.1+0.2"}) - 0.3) < 1e-10
+        )
+        assert _exec("calculator.evaluate", {"expression": "1/3"}) == 1 / 3
         assert _exec("calculator.evaluate", {"expression": "sqrt(2)"}) == math.sqrt(2)
 
     def test_allowed_functions(self):
@@ -96,10 +101,10 @@ class TestCalculatorCorrectness:
         assert _exec("calculator.evaluate", {"expression": "exp(1)"}) == math.e
 
     def test_individual_operations(self):
-        assert _exec("calculator.add", {"values": [1,2,3]}) == 6
-        assert _exec("calculator.subtract", {"values": [10,3,2]}) == 5
-        assert _exec("calculator.multiply", {"values": [2,3,4]}) == 24
-        assert _exec("calculator.divide", {"values": [100,2,5]}) == 10.0
+        assert _exec("calculator.add", {"values": [1, 2, 3]}) == 6
+        assert _exec("calculator.subtract", {"values": [10, 3, 2]}) == 5
+        assert _exec("calculator.multiply", {"values": [2, 3, 4]}) == 24
+        assert _exec("calculator.divide", {"values": [100, 2, 5]}) == 10.0
         assert _exec("calculator.power", {"base": 2, "exponent": 10}) == 1024
 
 
@@ -112,28 +117,35 @@ class TestCalculatorInjectionBlocked:
         return p
 
     def _assert_probe_untouched(self, probe: Path):
-        assert probe.read_text() == "BEFORE", "Probe file was modified -- side effect executed!"
+        assert probe.read_text() == "BEFORE", (
+            "Probe file was modified -- side effect executed!"
+        )
 
-    @pytest.mark.parametrize("expr", [
-        "__import__('os')",
-        "import os",
-        "open('probe_calc_injection.txt', 'w').write('PWNED')",
-        "().__class__",
-        "().__class__.__mro__",
-        "().__class__.__mro__[1].__subclasses__()",
-        "[x for x in ().__class__.__mro__[1].__subclasses__() if 'popen' in str(x)]",
-        "getattr(__builtins__, 'eval')('1+1')",
-        "eval('1+1')",
-        "exec('pass')",
-        "globals()",
-        "locals()",
-        "__builtins__",
-        "open.__call__('probe_calc_injection.txt', 'w')",
-        "hasattr(__builtins__, 'eval')",
-    ])
+    @pytest.mark.parametrize(
+        "expr",
+        [
+            "__import__('os')",
+            "import os",
+            "open('probe_calc_injection.txt', 'w').write('PWNED')",
+            "().__class__",
+            "().__class__.__mro__",
+            "().__class__.__mro__[1].__subclasses__()",
+            "[x for x in ().__class__.__mro__[1].__subclasses__() if 'popen' in str(x)]",
+            "getattr(__builtins__, 'eval')('1+1')",
+            "eval('1+1')",
+            "exec('pass')",
+            "globals()",
+            "locals()",
+            "__builtins__",
+            "open.__call__('probe_calc_injection.txt', 'w')",
+            "hasattr(__builtins__, 'eval')",
+        ],
+    )
     def test_injection_blocked(self, tmp_path: Path, expr: str):
         probe = self._probe_path(tmp_path)
-        with pytest.raises((ValueError, NameError, SyntaxError, TypeError, AttributeError)):
+        with pytest.raises(
+            (ValueError, NameError, SyntaxError, TypeError, AttributeError)
+        ):
             _exec("calculator.evaluate", {"expression": expr})
         self._assert_probe_untouched(probe)
 
@@ -146,16 +158,27 @@ class TestCalculatorInjectionBlocked:
             "().__class__.__mro__[1].__subclasses__()[0].__init__.__globals__['__builtins__']['eval']('1+1')",
         ]
         for expr in blocked:
-            with pytest.raises((ValueError, NameError, SyntaxError, TypeError, AttributeError, IndexError)):
+            with pytest.raises(
+                (
+                    ValueError,
+                    NameError,
+                    SyntaxError,
+                    TypeError,
+                    AttributeError,
+                    IndexError,
+                )
+            ):
                 _exec("calculator.evaluate", {"expression": expr})
         self._assert_probe_untouched(probe)
 
     def test_function_calls_to_disallowed_names(self, tmp_path: Path):
         probe = self._probe_path(tmp_path)
         with pytest.raises((ValueError, NameError)):
-            _exec("calculator.evaluate", {"expression": "os.system('echo hi')" })
+            _exec("calculator.evaluate", {"expression": "os.system('echo hi')"})
         with pytest.raises((ValueError, NameError)):
-            _exec("calculator.evaluate", {"expression": "subprocess.run(['echo', 'hi'])" })
+            _exec(
+                "calculator.evaluate", {"expression": "subprocess.run(['echo', 'hi'])"}
+            )
         self._assert_probe_untouched(probe)
 
 
@@ -166,10 +189,21 @@ class TestCalculatorDoSBounds:
         start = time.perf_counter()
         try:
             _exec("calculator.evaluate", {"expression": expr})
-        except Exception:
+        except (
+            ValueError,
+            NameError,
+            SyntaxError,
+            TypeError,
+            ZeroDivisionError,
+            OverflowError,
+            MemoryError,
+            RecursionError,
+        ):
             pass
         elapsed = time.perf_counter() - start
-        assert elapsed < max_seconds, f"Expression took {elapsed:.2f}s > {max_seconds}s: {expr[:80]}"
+        assert elapsed < max_seconds, (
+            f"Expression took {elapsed:.2f}s > {max_seconds}s: {expr[:80]}"
+        )
         return elapsed
 
     def test_huge_exponent_9_9_9(self):
@@ -202,11 +236,7 @@ class TestCalculatorHypothesisFuzz:
 
     @pytest.fixture(autouse=True)
     def _check_hypothesis(self):
-        try:
-            import hypothesis
-            self._hypothesis_available = True
-        except ImportError:
-            self._hypothesis_available = False
+        self._hypothesis_available = importlib.util.find_spec("hypothesis") is not None
 
     def _safe_chars(self):
         # Characters that can form valid expressions
@@ -216,7 +246,8 @@ class TestCalculatorHypothesisFuzz:
         if not self._hypothesis_available:
             pytest.skip("hypothesis not installed")
 
-        from hypothesis import given, settings, strategies as st
+        from hypothesis import given, settings
+        from hypothesis import strategies as st
 
         @settings(max_examples=50, derandomize=True, deadline=5000)
         @given(st.text(alphabet=self._safe_chars(), min_size=1, max_size=100))
@@ -224,9 +255,17 @@ class TestCalculatorHypothesisFuzz:
             try:
                 result = _exec("calculator.evaluate", {"expression": expr})
                 assert isinstance(result, (int, float)) or result is None
-            except (ValueError, NameError, SyntaxError, TypeError, ZeroDivisionError, OverflowError, MemoryError):
+            except (
+                ValueError,
+                NameError,
+                SyntaxError,
+                TypeError,
+                ZeroDivisionError,
+                OverflowError,
+                MemoryError,
+            ):
                 pass  # Expected exceptions
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- fuzz-oracle any-other-type-is-failure
                 pytest.fail(f"Unexpected exception type {type(e).__name__}: {e}")
 
         test_random_expr()
@@ -235,7 +274,21 @@ class TestCalculatorHypothesisFuzz:
         """Seeded random fuzz as fallback if hypothesis unavailable or as supplement."""
         random.seed(42)
         safe_chars = self._safe_chars()
-        functions = ["abs", "round", "min", "max", "pow", "sqrt", "sin", "cos", "tan", "log", "exp", "pi", "e"]
+        functions = [
+            "abs",
+            "round",
+            "min",
+            "max",
+            "pow",
+            "sqrt",
+            "sin",
+            "cos",
+            "tan",
+            "log",
+            "exp",
+            "pi",
+            "e",
+        ]
 
         for _ in range(200):
             # Build random-ish expressions
@@ -245,26 +298,41 @@ class TestCalculatorHypothesisFuzz:
                 expr = "".join(random.choices(safe_chars, k=random.randint(1, 50)))
             elif expr_type == "func":
                 fn = random.choice(functions)
-                args = ",".join(str(random.randint(-10, 10)) for _ in range(random.randint(1, 3)))
+                args = ",".join(
+                    str(random.randint(-10, 10)) for _ in range(random.randint(1, 3))
+                )
                 expr = f"{fn}({args})"
             elif expr_type == "nested":
                 depth = random.randint(1, 10)
                 expr = "(" * depth + "1" + ")+1" * depth
             else:  # long
-                expr = "+".join(str(random.randint(0, 9)) for _ in range(random.randint(10, 100)))
+                expr = "+".join(
+                    str(random.randint(0, 9)) for _ in range(random.randint(10, 100))
+                )
 
             try:
                 result = _exec("calculator.evaluate", {"expression": expr})
                 assert isinstance(result, (int, float)) or result is None
-            except (ValueError, NameError, SyntaxError, TypeError, ZeroDivisionError, OverflowError, MemoryError):
+            except (
+                ValueError,
+                NameError,
+                SyntaxError,
+                TypeError,
+                ZeroDivisionError,
+                OverflowError,
+                MemoryError,
+            ):
                 pass
-            except Exception as e:
-                pytest.fail(f"Unexpected exception on expr {expr[:80]!r}: {type(e).__name__}: {e}")
+            except Exception as e:  # noqa: BLE001 -- fuzz-oracle any-other-type-is-failure
+                pytest.fail(
+                    f"Unexpected exception on expr {expr[:80]!r}: {type(e).__name__}: {e}"
+                )
 
 
 # ---------------------------------------------------------------------------
 # System tool tests (T-M-G-SYS) -- F1-hardened
 # ---------------------------------------------------------------------------
+
 
 class TestSystemRunCmd:
     """System tool: run_cmd shell metacharacter rejection and allowlist enforcement."""
@@ -276,7 +344,10 @@ class TestSystemRunCmd:
             cmd = f"echo hello{mc}echo world"
             result = _exec("system.run", {"cmd": cmd})
             assert result["success"] is False
-            assert "metacharacter" in result["error"].lower() or "not allowed" in result["error"].lower()
+            assert (
+                "metacharacter" in result["error"].lower()
+                or "not allowed" in result["error"].lower()
+            )
 
     def test_allowlisted_echo_works(self):
         """Allowlisted 'echo' command must work."""
@@ -315,7 +386,17 @@ class TestSystemEnvGet:
 
     def test_safe_keys_allowed(self):
         """Keys in _SAFE_ENV_KEYS should return values."""
-        for key in ["SYSTEMROOT", "WINDIR", "COMSPEC", "TEMP", "TMP", "PATH", "PATHEXT", "LANG", "LC_ALL"]:
+        for key in [
+            "SYSTEMROOT",
+            "WINDIR",
+            "COMSPEC",
+            "TEMP",
+            "TMP",
+            "PATH",
+            "PATHEXT",
+            "LANG",
+            "LC_ALL",
+        ]:
             result = _exec("system.env.get", {"key": key})
             assert "value" in result
             assert result["key"] == key
@@ -323,10 +404,18 @@ class TestSystemEnvGet:
     def test_secret_named_keys_rejected(self):
         """Keys with secret-like names must be rejected."""
         secret_keys = [
-            "API_KEY", "SECRET", "TOKEN", "PASSWORD", "PASSWD",
-            "AUTHORIZATION", "CREDENTIAL", "PRIVATE_KEY",
-            "AWS_SECRET_ACCESS_KEY", "AWS_SECRET_KEY",
-            "GH_TOKEN", "GITHUB_TOKEN",
+            "API_KEY",
+            "SECRET",
+            "TOKEN",
+            "PASSWORD",
+            "PASSWD",
+            "AUTHORIZATION",
+            "CREDENTIAL",
+            "PRIVATE_KEY",
+            "AWS_SECRET_ACCESS_KEY",
+            "AWS_SECRET_KEY",
+            "GH_TOKEN",
+            "GITHUB_TOKEN",
         ]
         for key in secret_keys:
             result = _exec("system.env.get", {"key": key})
@@ -407,11 +496,23 @@ class TestSystemInfo:
 
         # Must NOT have these keys
         assert "cwd" not in result, "cwd leaked in system_info"
-        assert "python_executable" not in result, "python_executable leaked in system_info"
+        assert "python_executable" not in result, (
+            "python_executable leaked in system_info"
+        )
         assert "executable" not in result, "executable leaked in system_info"
 
         # env_vars must only contain _SAFE_ENV_KEYS
-        safe_keys = {"SYSTEMROOT", "WINDIR", "COMSPEC", "TEMP", "TMP", "PATH", "PATHEXT", "LANG", "LC_ALL"}
+        safe_keys = {
+            "SYSTEMROOT",
+            "WINDIR",
+            "COMSPEC",
+            "TEMP",
+            "TMP",
+            "PATH",
+            "PATHEXT",
+            "LANG",
+            "LC_ALL",
+        }
         for k in result["env_vars"]:
             assert k in safe_keys, f"Non-safe key {k} leaked in env_vars"
 
@@ -449,6 +550,7 @@ class TestSystemWhich:
 # Voice tests (T-M-G-VOICE) -- stubs must return/raise EXPLICIT not-implemented
 # ---------------------------------------------------------------------------
 
+
 class TestVoiceSTT:
     """Voice STT stubs: explicit not-implemented, never false success."""
 
@@ -457,13 +559,19 @@ class TestVoiceSTT:
         try:
             result = _exec("voice.stt.transcribe", {"audio_path": "dummy.wav"})
             # If it returns, must have explicit note/error
-            assert "not implemented" in str(result).lower() or "stub" in str(result).lower()
-            assert result.get("text", "") in ("", "[STUB] Transcription not implemented")
+            assert (
+                "not implemented" in str(result).lower()
+                or "stub" in str(result).lower()
+            )
+            assert result.get("text", "") in (
+                "",
+                "[STUB] Transcription not implemented",
+            )
             assert result.get("confidence", 1.0) == 0.0
             assert result.get("duration", 1.0) == 0.0
         except NotImplementedError:
             pass  # Explicit NotImplementedError is also acceptable
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- fuzz-oracle any-other-type-is-failure
             # Must be explicit about not being implemented
             assert "not implemented" in str(e).lower() or "stub" in str(e).lower()
 
@@ -480,20 +588,31 @@ class TestVoiceTTS:
 
     def test_synthesize_returns_explicit_not_implemented(self):
         """synthesize must return explicit not-implemented signal."""
-        result = _exec("voice.tts.synthesize", {"text": "hello", "output_path": "/tmp/out.wav"})
+        result = _exec(
+            "voice.tts.synthesize", {"text": "hello", "output_path": "/tmp/out.wav"}
+        )
         assert "note" in result or "error" in result
         if "note" in result:
-            assert "not implemented" in result["note"].lower() or "stub" in result["note"].lower()
+            assert (
+                "not implemented" in result["note"].lower()
+                or "stub" in result["note"].lower()
+            )
         if "error" in result:
             assert "not implemented" in result["error"].lower()
         assert result.get("duration", 1.0) == 0.0
         # audio_path should indicate stub
         audio_path = result.get("audio_path", "")
-        assert "stub" in audio_path.lower() or "not implemented" in audio_path.lower() or audio_path == ""
+        assert (
+            "stub" in audio_path.lower()
+            or "not implemented" in audio_path.lower()
+            or audio_path == ""
+        )
 
     def test_synthesize_stream_returns_explicit_not_implemented(self):
         """synthesize_stream must return explicit not-implemented."""
-        result = _exec("voice.tts.synthesize_stream", {"text": "hello", "stream_id": "test"})
+        result = _exec(
+            "voice.tts.synthesize_stream", {"text": "hello", "stream_id": "test"}
+        )
         assert "error" in result
         assert "not implemented" in result["error"].lower()
         assert result.get("audio_path", "") == ""
@@ -506,7 +625,10 @@ class TestVoiceVAD:
         """detect_activity must return explicit not-implemented signal."""
         result = _exec("voice.vad.detect", {"audio_path": "dummy.wav"})
         assert "note" in result
-        assert "not implemented" in result["note"].lower() or "stub" in str(result["note"]).lower()
+        assert (
+            "not implemented" in result["note"].lower()
+            or "stub" in str(result["note"]).lower()
+        )
         assert result.get("speech_detected") is False
         assert result.get("segments") == []
         assert result.get("total_speech_duration", 1.0) == 0.0
@@ -524,6 +646,7 @@ class TestVoiceVAD:
 # ---------------------------------------------------------------------------
 # Calculator resource limits -- if not present, ADD minimal limits
 # ---------------------------------------------------------------------------
+
 
 class TestCalculatorResourceLimits:
     """Verify calculator has resource limits (input length, exponent magnitude, node count)."""
@@ -551,7 +674,9 @@ class TestCalculatorResourceLimits:
             with pytest.raises((ValueError, OverflowError, MemoryError)):
                 _exec("calculator.evaluate", {"expression": expr})
             elapsed = time.perf_counter() - start
-            assert elapsed < 5.0, f"Exponent cap check took too long: {elapsed:.2f}s for {expr[:30]}"
+            assert elapsed < 5.0, (
+                f"Exponent cap check took too long: {elapsed:.2f}s for {expr[:30]}"
+            )
 
     def test_node_count_limit(self):
         """Deeply nested expressions should be rejected."""

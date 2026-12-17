@@ -1,4 +1,5 @@
 """CP-45: whole-word capability discovery matching."""
+
 import unittest
 
 from capabilities.registry import _phrase_matches

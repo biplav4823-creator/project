@@ -2,13 +2,13 @@ import os
 import tempfile
 
 from capabilities.capability import Capability
-from core.router import Router
+from core.context import Context
 from core.executor import Executor
-from core.verifier import Verifier
 from core.orchestrator import Orchestrator
 from core.recovery import Recovery
+from core.router import Router
 from core.state_store import StateStore
-from core.context import Context
+from core.verifier import Verifier
 
 print("[1] imports: PASS")
 
@@ -23,18 +23,35 @@ context = Context()
 store = StateStore(db_path)
 recovery = Recovery()
 
+
 class DummyPlanner:
     def plan(self, user_input):
         return {
             "goal": user_input,
             "steps": [
-                {"id": 1, "description": "calculate 25 + 15", "status": "pending", "depends_on": [], "capability": "calculate", "result": None},
-                {"id": 2, "description": "multiply the previous result by 2", "status": "pending", "depends_on": [1], "capability": "calculate", "result": None},
+                {
+                    "id": 1,
+                    "description": "calculate 25 + 15",
+                    "status": "pending",
+                    "depends_on": [],
+                    "capability": "calculate",
+                    "result": None,
+                },
+                {
+                    "id": 2,
+                    "description": "multiply the previous result by 2",
+                    "status": "pending",
+                    "depends_on": [1],
+                    "capability": "calculate",
+                    "result": None,
+                },
             ],
         }
 
+
 def calculate(arguments):
     return eval(arguments["expression"], {"__builtins__": {}}, {})
+
 
 calculate_capability = Capability(
     name="calculate",
@@ -49,19 +66,23 @@ calculate_capability = Capability(
     executor=calculate,
 )
 
+
 class DummyCapabilities:
     def get(self, name):
         if name != "calculate":
             raise KeyError(name)
         return calculate_capability
 
+
 class DummyTools:
     def execute(self, name, arguments):
         return calculate_capability.execute(arguments)
 
+
 class DummyExplainer:
     def explain(self, state):
         return state
+
 
 orchestrator = Orchestrator(
     DummyPlanner(),

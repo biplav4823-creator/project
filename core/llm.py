@@ -1,25 +1,34 @@
-import os
-import requests
-import time
 import contextvars
-from typing import Any, Callable, Optional
+import os
+import time
+from collections.abc import Callable
+from typing import Any
+
+import requests
+
 from core.redact import redact, redact_error_payload, redact_value, safe_error_message
+
 from .config import (
-    OLLAMA_URL, OLLAMA_MODEL,
-    OMNIROUTE_BASE_URL, OMNIROUTE_MODEL, LLM_PROVIDER
+    LLM_PROVIDER,
+    OLLAMA_MODEL,
+    OLLAMA_URL,
+    OMNIROUTE_BASE_URL,
+    OMNIROUTE_MODEL,
 )
 
 # Optional callback for model-call event emission
-_model_event_callback: Optional[Callable[[dict], None]] = None
+_model_event_callback: Callable[[dict], None] | None = None
 
 # Context variable for current job_id
-_current_job_id: contextvars.ContextVar[str] = contextvars.ContextVar("job_id", default="unknown")
+_current_job_id: contextvars.ContextVar[str] = contextvars.ContextVar(
+    "job_id", default="unknown"
+)
 
 # Generous upper bound on provider JSON responses; guards against oversized payloads.
 MAX_RESPONSE_BYTES = 10 * 1024 * 1024
 
 
-def set_model_event_callback(callback: Optional[Callable[[dict], None]]) -> None:
+def set_model_event_callback(callback: Callable[[dict], None] | None) -> None:
     """Set a callback to receive model-call events for observability."""
     global _model_event_callback
     _model_event_callback = callback
@@ -35,14 +44,24 @@ def reset_job_id(token: contextvars.Token) -> None:
     _current_job_id.reset(token)
 
 
-def _emit_model_event(provider: str, model: str, prompt_chars: int, response_chars: int, latency_ms: int, success: bool, error: Any = None) -> None:
+def _emit_model_event(
+    provider: str,
+    model: str,
+    prompt_chars: int,
+    response_chars: int,
+    latency_ms: int,
+    success: bool,
+    error: Any = None,
+) -> None:
     """Emit a model-call event if callback is registered."""
     if _model_event_callback:
         try:
             err_payload = None
             if error is not None:
                 if isinstance(error, BaseException):
-                    retryable = isinstance(error, (requests.Timeout, requests.ConnectionError))
+                    retryable = isinstance(
+                        error, (requests.Timeout, requests.ConnectionError)
+                    )
                     err_payload = redact_error_payload(
                         error,
                         provider=provider,
@@ -58,20 +77,22 @@ def _emit_model_event(provider: str, model: str, prompt_chars: int, response_cha
                         retryable=False,
                         correlation_id=_current_job_id.get(),
                     )
-            _model_event_callback({
-                "event_type": "model_call",
-                "job_id": _current_job_id.get(),
-                "payload": {
-                    "provider": provider,
-                    "model": model,
-                    "prompt_chars": prompt_chars,
-                    "response_chars": response_chars,
-                    "latency_ms": latency_ms,
-                    "success": success,
-                    "error": err_payload,
+            _model_event_callback(
+                {
+                    "event_type": "model_call",
+                    "job_id": _current_job_id.get(),
+                    "payload": {
+                        "provider": provider,
+                        "model": model,
+                        "prompt_chars": prompt_chars,
+                        "response_chars": response_chars,
+                        "latency_ms": latency_ms,
+                        "success": success,
+                        "error": err_payload,
+                    },
                 }
-            })
-        except Exception:
+            )
+        except Exception:  # noqa: BLE001, S110 -- provider fallback/telemetry-never-break
             pass  # Never let event emission break the main flow
 
 
@@ -104,12 +125,8 @@ def _request_omniroute(operation, request):
             "and OMNIROUTE_BASE_URL is correct."
         )
     except requests.HTTPError as exc:
-        status = getattr(
-            getattr(exc, "response", None), "status_code", None
-        )
-        status_text = (
-            f"HTTP {status}" if status is not None else "an HTTP error"
-        )
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        status_text = f"HTTP {status}" if status is not None else "an HTTP error"
         pending_error = RuntimeError(
             f"OmniRoute {operation} failed with {status_text}. "
             "Check the API key, endpoint path, and gateway logs."
@@ -126,9 +143,7 @@ def _error_summary(error):
     if isinstance(error, requests.ConnectionError):
         return "connection failed; the service may be stopped or unreachable"
     if isinstance(error, requests.HTTPError):
-        status = getattr(
-            getattr(error, "response", None), "status_code", None
-        )
+        status = getattr(getattr(error, "response", None), "status_code", None)
         return f"HTTP {status}" if status is not None else "HTTP error"
     return type(error).__name__
 
@@ -143,10 +158,13 @@ def list_omniroute_models():
         ),
     )
     data = response.json()
-    return sorted({
-        item["id"] for item in data.get("data", [])
-        if isinstance(item, dict) and item.get("id")
-    })
+    return sorted(
+        {
+            item["id"]
+            for item in data.get("data", [])
+            if isinstance(item, dict) and item.get("id")
+        }
+    )
 
 
 def get_active_model():
@@ -231,7 +249,9 @@ def _ask_omniroute(messages, model):
             raise RuntimeError("Selected model returned no text response.")
 
         latency_ms = int((time.monotonic() - start) * 1000)
-        _emit_model_event("omniroute", model, prompt_chars, len(answer), latency_ms, True)
+        _emit_model_event(
+            "omniroute", model, prompt_chars, len(answer), latency_ms, True
+        )
         return answer
     except Exception as e:
         latency_ms = int((time.monotonic() - start) * 1000)
@@ -262,12 +282,8 @@ def _ask_ollama(messages, ollama_url=None, ollama_model=None):
     try:
         response = requests.post(
             url,
-            json={
-                "model": model,
-                "messages": messages,
-                "stream": False
-            },
-            timeout=120
+            json={"model": model, "messages": messages, "stream": False},
+            timeout=120,
         )
         response.raise_for_status()
         _size = _response_size(response)
@@ -337,7 +353,7 @@ def ask_messages(messages, ollama_url=None, ollama_model=None):
     try:
         _model = get_active_model()
         return _attributed("omniroute", _model, _ask_omniroute(messages, _model))
-    except Exception as omni_error:
+    except Exception as omni_error:  # noqa: BLE001 -- provider fallback/telemetry-never-break
         omni_summary = _error_summary(omni_error)
         try:
             return _attributed(
@@ -345,13 +361,15 @@ def ask_messages(messages, ollama_url=None, ollama_model=None):
                 ollama_model or OLLAMA_MODEL,
                 _ask_ollama(messages, ollama_url, ollama_model),
             )
-        except Exception as ollama_error:
+        except Exception as ollama_error:  # noqa: BLE001 -- provider fallback/telemetry-never-break
             pending_message = (
                 "Both OmniRoute and Ollama failed. "
                 f"OmniRoute: {omni_summary}; "
                 f"Ollama: {_error_summary(ollama_error)}"
             )
-    raise RuntimeError(_scrub(pending_message or "Both OmniRoute and Ollama failed.")) from None
+    raise RuntimeError(
+        _scrub(pending_message or "Both OmniRoute and Ollama failed.")
+    ) from None
 
 
 def ask_ollama(prompt, system=None):

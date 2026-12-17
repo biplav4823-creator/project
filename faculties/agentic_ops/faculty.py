@@ -1,10 +1,10 @@
 from .capabilities import (
-    job_inspect,
-    plan_validate,
     dependency_inspect,
-    retry_policy,
     execution_summary,
+    job_inspect,
     operational_diagnose,
+    plan_validate,
+    retry_policy,
 )
 
 

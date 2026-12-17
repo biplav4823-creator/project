@@ -1,6 +1,3 @@
-from typing import Any
-
-
 def job_inspect(state):
     if state is None:
         raise ValueError("state is required.")
@@ -23,7 +20,7 @@ def job_inspect(state):
 
 def plan_validate(steps):
     if not isinstance(steps, list):
-        raise ValueError("steps must be a list.")
+        raise TypeError("steps must be a list.")
     ids = [step.get("id") for step in steps if isinstance(step, dict)]
     if len(ids) != len(steps):
         raise ValueError("Every step must be a dictionary.")
@@ -38,13 +35,9 @@ def plan_validate(steps):
             continue
         for dep in depends:
             if dep not in known:
-                errors.append(
-                    f"Step {step.get('id')} depends on unknown step {dep}."
-                )
+                errors.append(f"Step {step.get('id')} depends on unknown step {dep}.")
             if dep == step.get("id"):
-                errors.append(
-                    f"Step {step.get('id')} cannot depend on itself."
-                )
+                errors.append(f"Step {step.get('id')} cannot depend on itself.")
     return {
         "valid": not errors,
         "step_count": len(steps),
@@ -54,7 +47,7 @@ def plan_validate(steps):
 
 def dependency_inspect(steps):
     if not isinstance(steps, list):
-        raise ValueError("steps must be a list.")
+        raise TypeError("steps must be a list.")
     dependencies = {}
     dependents = {step.get("id"): [] for step in steps}
     for step in steps:
@@ -63,16 +56,8 @@ def dependency_inspect(steps):
         dependencies[step_id] = deps
         for dep in deps:
             dependents.setdefault(dep, []).append(step_id)
-    roots = [
-        step_id
-        for step_id, deps in dependencies.items()
-        if not deps
-    ]
-    leaves = [
-        step_id
-        for step_id, children in dependents.items()
-        if not children
-    ]
+    roots = [step_id for step_id, deps in dependencies.items() if not deps]
+    leaves = [step_id for step_id, children in dependents.items() if not children]
     return {
         "dependencies": dependencies,
         "dependents": dependents,
@@ -100,7 +85,7 @@ def retry_policy(attempts=0, max_attempts=3, error=None):
 
 def execution_summary(results):
     if not isinstance(results, list):
-        raise ValueError("results must be a list.")
+        raise TypeError("results must be a list.")
     completed = 0
     failed = 0
     for item in results:

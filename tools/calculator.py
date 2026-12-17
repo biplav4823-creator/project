@@ -1,12 +1,19 @@
 import ast
 import math
 from typing import Any
+
 from capabilities.capability import Capability
 from capabilities.registry import CapabilityRegistry
-from core.errors import classify
-
 
 # Resource limits
+
+
+class ForbiddenConstructError(ValueError, TypeError):
+    """Dual contract: signals both invalid type (TypeError) and invalid value (ValueError).
+    Raised for forbidden AST constructs (attribute access, including attribute
+    calls)."""
+
+
 MAX_INPUT_LENGTH = 10000
 MAX_AST_NODES = 1000
 MAX_EXPONENT = 10000
@@ -15,6 +22,7 @@ MAX_RESULT_MAGNITUDE = 1e308
 
 class _NodeCounter(ast.NodeVisitor):
     """Count AST nodes to prevent complexity DoS."""
+
     def __init__(self):
         self.count = 0
 
@@ -24,7 +32,9 @@ class _NodeCounter(ast.NodeVisitor):
             current = stack.pop()
             self.count += 1
             if self.count > MAX_AST_NODES:
-                raise ValueError(f"Expression too complex (max {MAX_AST_NODES} AST nodes)")
+                raise ValueError(
+                    f"Expression too complex (max {MAX_AST_NODES} AST nodes)"
+                )
             stack.extend(ast.iter_child_nodes(current))
 
 
@@ -37,10 +47,12 @@ def _eval_constant(node):
         right = _eval_constant(node.right)
         if left is not None and right is not None:
             try:
-                return left ** right
-            except Exception:
+                return left**right
+            except (TypeError, ZeroDivisionError, OverflowError, ValueError):
                 return None
-    if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Mult, ast.Add, ast.Sub, ast.Div, ast.FloorDiv, ast.Mod)):
+    if isinstance(node, ast.BinOp) and isinstance(
+        node.op, (ast.Mult, ast.Add, ast.Sub, ast.Div, ast.FloorDiv, ast.Mod)
+    ):
         left = _eval_constant(node.left)
         right = _eval_constant(node.right)
         if left is not None and right is not None:
@@ -57,7 +69,7 @@ def _eval_constant(node):
                     return left // right
                 elif isinstance(node.op, ast.Mod):
                     return left % right
-            except Exception:
+            except (TypeError, ZeroDivisionError, OverflowError, ValueError):
                 return None
     if isinstance(node, ast.UnaryOp):
         operand = _eval_constant(node.operand)
@@ -67,26 +79,35 @@ def _eval_constant(node):
                     return -operand
                 elif isinstance(node.op, ast.UAdd):
                     return +operand
-            except Exception:
+            except (TypeError, OverflowError, ValueError):
                 return None
     return None
 
 
 class _ExponentChecker(ast.NodeVisitor):
     """Check for excessively large exponent values."""
+
     def visit_BinOp(self, node):
         if isinstance(node.op, ast.Pow):
             # Check if exponent evaluates to a large constant
             exp_val = _eval_constant(node.right)
-            if exp_val is not None and isinstance(exp_val, (int, float)):
-                if abs(exp_val) > MAX_EXPONENT:
-                    raise ValueError(f"Exponent too large (max {MAX_EXPONENT})")
+            if (
+                exp_val is not None
+                and isinstance(exp_val, (int, float))
+                and abs(exp_val) > MAX_EXPONENT
+            ):
+                raise ValueError(f"Exponent too large (max {MAX_EXPONENT})")
             # Also check left side for huge base with large exponent
             base_val = _eval_constant(node.left)
-            if base_val is not None and exp_val is not None:
-                if isinstance(base_val, (int, float)) and isinstance(exp_val, (int, float)):
-                    if abs(base_val) > 1000 and abs(exp_val) > 100:
-                        raise ValueError(f"Base and exponent too large")
+            if (
+                base_val is not None
+                and exp_val is not None
+                and isinstance(base_val, (int, float))
+                and isinstance(exp_val, (int, float))
+                and abs(base_val) > 1000
+                and abs(exp_val) > 100
+            ):
+                raise ValueError("Base and exponent too large")
         self.generic_visit(node)
 
 
@@ -96,11 +117,34 @@ def _eval_safe(expression: str) -> float:
         raise ValueError(f"Expression too long (max {MAX_INPUT_LENGTH} chars)")
 
     allowed = {"abs": abs, "round": round, "min": min, "max": max, "pow": pow}
-    allowed.update({k: getattr(math, k) for k in [
-        "sqrt", "sin", "cos", "tan", "asin", "acos", "atan", "atan2",
-        "log", "log10", "log2", "exp", "ceil", "floor", "pi", "e",
-        "degrees", "radians", "sinh", "cosh", "tanh",
-    ]})
+    allowed.update(
+        {
+            k: getattr(math, k)
+            for k in [
+                "sqrt",
+                "sin",
+                "cos",
+                "tan",
+                "asin",
+                "acos",
+                "atan",
+                "atan2",
+                "log",
+                "log10",
+                "log2",
+                "exp",
+                "ceil",
+                "floor",
+                "pi",
+                "e",
+                "degrees",
+                "radians",
+                "sinh",
+                "cosh",
+                "tanh",
+            ]
+        }
+    )
 
     # Parse and validate AST
     tree = ast.parse(expression, "<calc>", "eval")
@@ -116,7 +160,7 @@ def _eval_safe(expression: str) -> float:
     # Block attribute access (prevents dunder traversal gadgets)
     for node in ast.walk(tree):
         if isinstance(node, ast.Attribute):
-            raise ValueError("Attribute access not allowed")
+            raise ForbiddenConstructError("Attribute access not allowed")
 
     # Check names
     for node in ast.walk(tree):
@@ -129,7 +173,7 @@ def _eval_safe(expression: str) -> float:
                 if node.func.id not in allowed:
                     raise ValueError(f"Disallowed function call: {node.func.id}")
             elif isinstance(node.func, ast.Attribute):
-                raise ValueError("Attribute access not allowed")
+                raise ForbiddenConstructError("Attribute access not allowed")
 
     code = compile(tree, "<calc>", "eval")
     result = eval(code, {"__builtins__": {}}, allowed)
@@ -182,7 +226,7 @@ def power(arguments: dict) -> Any:
         raise ValueError(f"Exponent too large (max {MAX_EXPONENT})")
     if abs(base) > 1000 and abs(exp) > 100:
         raise ValueError("Base and exponent too large")
-    result = base ** exp
+    result = base**exp
     if abs(result) > MAX_RESULT_MAGNITUDE:
         raise ValueError(f"Result magnitude too large (max {MAX_RESULT_MAGNITUDE})")
     return result
@@ -194,63 +238,110 @@ def evaluate(arguments: dict) -> Any:
 
 
 def register(registry: CapabilityRegistry) -> None:
-    registry.register(Capability(
-        name="calculator.add",
-        description="Add numbers",
-        input_schema={"type": "object", "properties": {"values": {"type": "array", "items": {"type": "number"}}}, "required": ["values"]},
-        output_schema={"type": "number"},
-        permissions=[],
-        risk="low",
-        executor=add,
-        idempotent=True,
-    ))
-    registry.register(Capability(
-        name="calculator.subtract",
-        description="Subtract numbers",
-        input_schema={"type": "object", "properties": {"values": {"type": "array", "items": {"type": "number"}}}, "required": ["values"]},
-        output_schema={"type": "number"},
-        permissions=[],
-        risk="low",
-        executor=subtract,
-        idempotent=True,
-    ))
-    registry.register(Capability(
-        name="calculator.multiply",
-        description="Multiply numbers",
-        input_schema={"type": "object", "properties": {"values": {"type": "array", "items": {"type": "number"}}}, "required": ["values"]},
-        output_schema={"type": "number"},
-        permissions=[],
-        risk="low",
-        executor=multiply,
-        idempotent=True,
-    ))
-    registry.register(Capability(
-        name="calculator.divide",
-        description="Divide numbers",
-        input_schema={"type": "object", "properties": {"values": {"type": "array", "items": {"type": "number"}}}, "required": ["values"]},
-        output_schema={"type": "number"},
-        permissions=[],
-        risk="low",
-        executor=divide,
-        idempotent=True,
-    ))
-    registry.register(Capability(
-        name="calculator.power",
-        description="Raise base to exponent",
-        input_schema={"type": "object", "properties": {"base": {"type": "number"}, "exponent": {"type": "number"}}, "required": ["base", "exponent"]},
-        output_schema={"type": "number"},
-        permissions=[],
-        risk="low",
-        executor=power,
-        idempotent=True,
-    ))
-    registry.register(Capability(
-        name="calculator.evaluate",
-        description="Evaluate a math expression",
-        input_schema={"type": "object", "properties": {"expression": {"type": "string"}}, "required": ["expression"]},
-        output_schema={"type": "number"},
-        permissions=[],
-        risk="low",
-        executor=evaluate,
-        idempotent=True,
-    ))
+    registry.register(
+        Capability(
+            name="calculator.add",
+            description="Add numbers",
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "values": {"type": "array", "items": {"type": "number"}}
+                },
+                "required": ["values"],
+            },
+            output_schema={"type": "number"},
+            permissions=[],
+            risk="low",
+            executor=add,
+            idempotent=True,
+        )
+    )
+    registry.register(
+        Capability(
+            name="calculator.subtract",
+            description="Subtract numbers",
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "values": {"type": "array", "items": {"type": "number"}}
+                },
+                "required": ["values"],
+            },
+            output_schema={"type": "number"},
+            permissions=[],
+            risk="low",
+            executor=subtract,
+            idempotent=True,
+        )
+    )
+    registry.register(
+        Capability(
+            name="calculator.multiply",
+            description="Multiply numbers",
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "values": {"type": "array", "items": {"type": "number"}}
+                },
+                "required": ["values"],
+            },
+            output_schema={"type": "number"},
+            permissions=[],
+            risk="low",
+            executor=multiply,
+            idempotent=True,
+        )
+    )
+    registry.register(
+        Capability(
+            name="calculator.divide",
+            description="Divide numbers",
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "values": {"type": "array", "items": {"type": "number"}}
+                },
+                "required": ["values"],
+            },
+            output_schema={"type": "number"},
+            permissions=[],
+            risk="low",
+            executor=divide,
+            idempotent=True,
+        )
+    )
+    registry.register(
+        Capability(
+            name="calculator.power",
+            description="Raise base to exponent",
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "base": {"type": "number"},
+                    "exponent": {"type": "number"},
+                },
+                "required": ["base", "exponent"],
+            },
+            output_schema={"type": "number"},
+            permissions=[],
+            risk="low",
+            executor=power,
+            idempotent=True,
+        )
+    )
+    registry.register(
+        Capability(
+            name="calculator.evaluate",
+            description="Evaluate a math expression",
+            input_schema={
+                "type": "object",
+                "properties": {"expression": {"type": "string"}},
+                "required": ["expression"],
+            },
+            output_schema={"type": "number"},
+            permissions=[],
+            risk="low",
+            executor=evaluate,
+            idempotent=True,
+        )
+    )

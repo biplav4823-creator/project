@@ -1,4 +1,5 @@
 """M-A: Central redaction choke point, pattern coverage, Hypothesis, ReDoS, fail-closed."""
+
 from __future__ import annotations
 
 import base64
@@ -8,8 +9,8 @@ import time
 import urllib.parse
 from unittest import mock
 
-import pytest
-from hypothesis import given, settings, strategies as st
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -35,7 +36,10 @@ FALSE_POSITIVE_CORPUS = (
         "model_call_latency_ms=120 prompt_chars=45 response_chars=12",
         "error_type=RuntimeError retryable=False",
     ]
-    + [f"Normal log message number {i} for job job-{i:04d} completed cleanly." for i in range(100)]
+    + [
+        f"Normal log message number {i} for job job-{i:04d} completed cleanly."
+        for i in range(100)
+    ]
     + [f"C:\\workspace\\project\\module_{i}\\submodule_file_{i}.py" for i in range(50)]
     + [f"{i:08x}-1234-4abc-8def-0123456789ab" for i in range(50)]
 )
@@ -65,11 +69,22 @@ def test_all_secret_patterns_redacted():
         _frag("github_", "pat_", "11ABCDEFG_", "1234567890abcdef1234567890"),
         _frag("xox", "b-", "1234567890-", "1234567890-abcdefghijklmnop"),
         _frag("AI", "za", "SyDaBcDeFgHiJkLmNoPqRsTuVwXyZ012345"),
-        _frag("ey", "J", "hbGciOiJIUzI1NiJ9", ".", "eyJzdWIiOiIxMjM0NTYifQ", ".", "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"),
-        _frag("-----BEGIN ", "RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA\n-----END RSA PRIVATE KEY-----"),
+        _frag(
+            "ey",
+            "J",
+            "hbGciOiJIUzI1NiJ9",
+            ".",
+            "eyJzdWIiOiIxMjM0NTYifQ",
+            ".",
+            "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c",
+        ),
+        _frag(
+            "-----BEGIN ",
+            "RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA\n-----END RSA PRIVATE KEY-----",
+        ),
         _frag("https://", "alice", ":", "s3cr3tp4ss", "@example.com/repo.git"),
         _frag("postgres://", "dbuser", ":", "dbpass123", "@localhost:5432/jarvis"),
-        _frag('{"api_', 'key": "', 'supersecretvalue123', '"}'),
+        _frag('{"api_', 'key": "', "supersecretvalue123", '"}'),
         _frag("pass", "word=", "mySecretPass99"),
         _frag("auth", "orization: ", "custom_tok_98765432"),
     ]
@@ -98,13 +113,23 @@ def test_high_entropy_token_redacted():
 
 
 @given(
-    prefix=st.text(alphabet=st.characters(whitelist_categories=("L", "N", "Zs")), max_size=40),
-    suffix=st.text(alphabet=st.characters(whitelist_categories=("L", "N", "Zs")), max_size=40),
-    body=st.text(alphabet=string.ascii_letters + string.digits + "_-", min_size=10, max_size=24),
-    encoding=st.sampled_from(["plain", "json_escaped", "url", "base64", "newline_split"]),
+    prefix=st.text(
+        alphabet=st.characters(whitelist_categories=("L", "N", "Zs")), max_size=40
+    ),
+    suffix=st.text(
+        alphabet=st.characters(whitelist_categories=("L", "N", "Zs")), max_size=40
+    ),
+    body=st.text(
+        alphabet=string.ascii_letters + string.digits + "_-", min_size=10, max_size=24
+    ),
+    encoding=st.sampled_from(
+        ["plain", "json_escaped", "url", "base64", "newline_split"]
+    ),
 )
 @settings(max_examples=60, deadline=None)
-def test_hypothesis_planted_secret_all_encodings_and_idempotent(prefix, suffix, body, encoding):
+def test_hypothesis_planted_secret_all_encodings_and_idempotent(
+    prefix, suffix, body, encoding
+):
     from core.redact import redact
 
     secret = "sk-" + body
@@ -155,8 +180,20 @@ def test_fail_closed_on_internal_error():
 
 
 def test_no_duplicate_secret_regexes_in_core():
-    for rel in ("core/llm.py", "core/memory.py", "core/readiness_audit.py", "core/trace.py"):
+    for rel in (
+        "core/llm.py",
+        "core/memory.py",
+        "core/readiness_audit.py",
+        "core/trace.py",
+    ):
         txt = (ROOT / rel).read_text(encoding="utf-8")
-        assert "core.redact" in txt or "from core.redact" in txt, f"{rel} does not import core.redact"
-        for banned in ("_SECRET_RE =", "_SECRET_PATTERN =", "_SECRET =", "SECRET_VALUE ="):
+        assert "core.redact" in txt or "from core.redact" in txt, (
+            f"{rel} does not import core.redact"
+        )
+        for banned in (
+            "_SECRET_RE =",
+            "_SECRET_PATTERN =",
+            "_SECRET =",
+            "SECRET_VALUE =",
+        ):
             assert banned not in txt, f"Duplicate regex {banned!r} still in {rel}"

@@ -1,10 +1,10 @@
 from .capabilities import (
     csv_parse,
     csv_serialize,
-    schema_inspect,
-    data_validate,
-    data_transform,
     data_aggregate,
+    data_transform,
+    data_validate,
+    schema_inspect,
 )
 
 

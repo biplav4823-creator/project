@@ -7,6 +7,7 @@ database; reports pass@1, pass^k (all k trials pass) and false-success rate
 
 Offline and deterministic: no LLM or network access is required.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -18,9 +19,10 @@ import statistics
 import sys
 import tempfile
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any
 
 
 @dataclass
@@ -36,10 +38,10 @@ class ToolSpec:
 class Trial:
     """Per-trial fixtures. Created fresh for every run so counters reset."""
 
-    tools: List[ToolSpec]
-    check: Callable[[Any, "Trial"], bool]
-    calls: Dict[str, int] = field(default_factory=dict)
-    outputs: List[Any] = field(default_factory=list)
+    tools: list[ToolSpec]
+    check: Callable[[Any, Trial], bool]
+    calls: dict[str, int] = field(default_factory=dict)
+    outputs: list[Any] = field(default_factory=list)
 
 
 @dataclass
@@ -48,7 +50,7 @@ class EvalTask:
     goal: str
     prepare: Callable[[], Trial]
     expect_status: str = "completed"
-    max_calls: Optional[int] = None
+    max_calls: int | None = None
 
 
 def _counting(trial: Trial, name: str, fn: Callable[..., Any]) -> Callable[..., Any]:
@@ -71,9 +73,9 @@ def default_agent_factory(db_path: str):
     return agent
 
 
-def run_trial(task: EvalTask, agent_factory: Callable[[str], Any]) -> Dict[str, Any]:
+def run_trial(task: EvalTask, agent_factory: Callable[[str], Any]) -> dict[str, Any]:
     started = time.monotonic()
-    result: Dict[str, Any] = {
+    result: dict[str, Any] = {
         "status": None,
         "passed": False,
         "false_success": False,
@@ -106,11 +108,13 @@ def run_trial(task: EvalTask, agent_factory: Callable[[str], Any]) -> Dict[str, 
             result["passed"] = end_state_ok and status_ok and calls_ok
             if not result["passed"]:
                 result["reason"] = (
-                    "end_state_mismatch" if not end_state_ok
-                    else "unexpected_status" if not status_ok
+                    "end_state_mismatch"
+                    if not end_state_ok
+                    else "unexpected_status"
+                    if not status_ok
                     else "too_many_calls"
                 )
-        except Exception as exc:  # report type only; never raw text
+        except Exception as exc:  # report type only; never raw text  # noqa: BLE001 -- orchestrator/scheduler/dag/delegation/evals arbitrary-callable failure recorded+continue
             result["status"] = "harness_error"
             result["error_type"] = type(exc).__name__
             result["reason"] = "exception"
@@ -119,15 +123,15 @@ def run_trial(task: EvalTask, agent_factory: Callable[[str], Any]) -> Dict[str, 
 
 
 def run_suite(
-    tasks: List[EvalTask],
+    tasks: list[EvalTask],
     k: int = 3,
     agent_factory: Callable[[str], Any] = default_agent_factory,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     if k < 1:
         raise ValueError("k must be >= 1")
     per_task = []
     total = passes = false_successes = 0
-    latencies: List[float] = []
+    latencies: list[float] = []
     for task in tasks:
         trials = [run_trial(task, agent_factory) for _ in range(k)]
         ok = sum(1 for t in trials if t["passed"])
@@ -163,10 +167,13 @@ def run_suite(
             "pass_at_1": round(passes / total, 4) if total else 0.0,
             "pass_hat_k": round(
                 sum(1 for t in per_task if t["pass_hat_k"]) / n_tasks, 4
-            ) if n_tasks else 0.0,
+            )
+            if n_tasks
+            else 0.0,
             "false_success_rate": round(false_successes / total, 4) if total else 0.0,
             "median_trial_seconds": round(statistics.median(latencies), 4)
-            if latencies else 0.0,
+            if latencies
+            else 0.0,
         },
     }
 
@@ -222,13 +229,19 @@ def _task_idempotent_retry() -> Trial:
         return "5"
 
     return Trial(
-        tools=[ToolSpec("calculate", "Evaluate arithmetic expressions",
-                        calculate, idempotent=True)],
+        tools=[
+            ToolSpec(
+                "calculate",
+                "Evaluate arithmetic expressions",
+                calculate,
+                idempotent=True,
+            )
+        ],
         check=lambda s, t: t.outputs == ["5"] and t.calls.get("calculate") == 2,
     )
 
 
-def builtin_tasks() -> List[EvalTask]:
+def builtin_tasks() -> list[EvalTask]:
     return [
         EvalTask("arithmetic_end_state", "calculate 2 + 3", _task_arithmetic),
         EvalTask(

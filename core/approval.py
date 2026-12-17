@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, ClassVar
 
 
 @dataclass(frozen=True)
@@ -28,7 +28,7 @@ class ApprovalGate:
     explicit human authorization.
     """
 
-    APPROVAL_RISKS = {"medium", "high"}
+    APPROVAL_RISKS: ClassVar[set[str]] = {"medium", "high"}
 
     def __init__(self, auto_approve=False):
         self.auto_approve = bool(auto_approve)
@@ -60,30 +60,31 @@ class ApprovalGate:
             return ApprovalDecision(
                 action="allow",
                 capability=name,
-                reason=(
-                    f"Capability '{name}' does not require "
-                    "human approval."
-                ),
+                reason=(f"Capability '{name}' does not require human approval."),
             )
 
-        interrupt = interrupts[0] if interrupts else Interrupt(
-            name=(
-                f"{risk}_risk"
-                if risk in self.APPROVAL_RISKS
-                else "explicit_approval_required"
-            ),
-            phase="pre_execution",
-            reason=(
-                f"Capability '{name}' is {risk} risk and requires human approval."
-                if risk in self.APPROVAL_RISKS
-                else f"Capability '{name}' requires human approval by tool policy."
-            ),
-            capability=name,
-            step_id=step_id,
-            metadata={
-                "risk": risk,
-                "arguments": arguments or {},
-            },
+        interrupt = (
+            interrupts[0]
+            if interrupts
+            else Interrupt(
+                name=(
+                    f"{risk}_risk"
+                    if risk in self.APPROVAL_RISKS
+                    else "explicit_approval_required"
+                ),
+                phase="pre_execution",
+                reason=(
+                    f"Capability '{name}' is {risk} risk and requires human approval."
+                    if risk in self.APPROVAL_RISKS
+                    else f"Capability '{name}' requires human approval by tool policy."
+                ),
+                capability=name,
+                step_id=step_id,
+                metadata={
+                    "risk": risk,
+                    "arguments": arguments or {},
+                },
+            )
         )
 
         if self.auto_approve:

@@ -1,4 +1,5 @@
 """CP-46: operator reconciliation of uncertain executions. Offline."""
+
 import contextlib
 import io
 import json
@@ -6,7 +7,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from core.reconcile import ReconciliationError, blocked_executions, list_blocked, main, reconcile
+from core.reconcile import (
+    ReconciliationError,
+    blocked_executions,
+    list_blocked,
+    main,
+    reconcile,
+)
 
 SECRET = "SECRET-123-token"
 
@@ -54,7 +61,14 @@ class CP46ReconcileTests(unittest.TestCase):
 
     def test_not_started_outcome_unblocks_and_reruns_step(self):
         agent, store, job_id, calls = self.blocked_job()
-        reconcile(store, job_id, 1, "not_started", "confirmed no side effect", operator="tester")
+        reconcile(
+            store,
+            job_id,
+            1,
+            "not_started",
+            "confirmed no side effect",
+            operator="tester",
+        )
         self.assertEqual(blocked_executions(store.load(job_id)), [])
 
         agent.resume(job_id)
@@ -66,7 +80,15 @@ class CP46ReconcileTests(unittest.TestCase):
 
     def test_succeeded_outcome_reuses_recorded_result_without_rerun(self):
         agent, store, job_id, calls = self.blocked_job()
-        reconcile(store, job_id, 1, "succeeded", "verified in provider console", result="2", operator="tester")
+        reconcile(
+            store,
+            job_id,
+            1,
+            "succeeded",
+            "verified in provider console",
+            result="2",
+            operator="tester",
+        )
 
         agent.resume(job_id)
 
@@ -75,7 +97,7 @@ class CP46ReconcileTests(unittest.TestCase):
         self.assertIn("execution_reused", self.event_types(store, job_id))
 
     def test_validation_errors(self):
-        agent, store, job_id, _ = self.blocked_job()
+        _, store, job_id, _ = self.blocked_job()
         with self.assertRaises(ReconciliationError):
             reconcile(store, job_id, 1, "not_started", "   ")
         with self.assertRaises(ReconciliationError):
@@ -89,14 +111,22 @@ class CP46ReconcileTests(unittest.TestCase):
         self.assertEqual(len(list_blocked(store)), 1)
 
     def test_audit_event_never_contains_secret_or_result(self):
-        agent, store, job_id, _ = self.blocked_job()
-        reconcile(store, job_id, 1, "succeeded", "checked manually", result="RESULT-VALUE", operator="tester")
+        _, store, job_id, _ = self.blocked_job()
+        reconcile(
+            store,
+            job_id,
+            1,
+            "succeeded",
+            "checked manually",
+            result="RESULT-VALUE",
+            operator="tester",
+        )
         events = json.dumps(store.get_events(job_id), default=str)
         self.assertNotIn(SECRET, events)
         self.assertNotIn("RESULT-VALUE", events)
 
     def test_cli_list_and_resolve(self):
-        agent, store, job_id, _ = self.blocked_job()
+        _, store, job_id, _ = self.blocked_job()
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             self.assertEqual(main(["--db", self.db, "list"]), 0)
@@ -104,20 +134,44 @@ class CP46ReconcileTests(unittest.TestCase):
 
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            code = main(["--db", self.db, "resolve", job_id, "--step", "1",
-                         "--outcome", "not_started", "--note", "cli test"])
+            code = main(
+                [
+                    "--db",
+                    self.db,
+                    "resolve",
+                    job_id,
+                    "--step",
+                    "1",
+                    "--outcome",
+                    "not_started",
+                    "--note",
+                    "cli test",
+                ]
+            )
         self.assertEqual(code, 0)
         self.assertEqual(list_blocked(store), [])
 
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
-            code = main(["--db", self.db, "resolve", job_id, "--step", "1",
-                         "--outcome", "failed", "--note", "again"])
+            code = main(
+                [
+                    "--db",
+                    self.db,
+                    "resolve",
+                    job_id,
+                    "--step",
+                    "1",
+                    "--outcome",
+                    "failed",
+                    "--note",
+                    "again",
+                ]
+            )
         self.assertEqual(code, 1)
-
 
     def test_malformed_state_rows_are_skipped(self):
         import tempfile
+
         from core.state_store import StateStore
 
         with tempfile.TemporaryDirectory() as directory:

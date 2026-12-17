@@ -57,17 +57,10 @@ def data_correlation(x, y):
     mean_x = statistics.mean(x_values)
     mean_y = statistics.mean(y_values)
 
-    numerator = sum(
-        (a - mean_x) * (b - mean_y)
-        for a, b in zip(x_values, y_values)
-    )
+    numerator = sum((a - mean_x) * (b - mean_y) for a, b in zip(x_values, y_values))
 
-    denominator_x = math.sqrt(
-        sum((a - mean_x) ** 2 for a in x_values)
-    )
-    denominator_y = math.sqrt(
-        sum((b - mean_y) ** 2 for b in y_values)
-    )
+    denominator_x = math.sqrt(sum((a - mean_x) ** 2 for a in x_values))
+    denominator_y = math.sqrt(sum((b - mean_y) ** 2 for b in y_values))
 
     if denominator_x == 0 or denominator_y == 0:
         raise ValueError(
@@ -96,34 +89,20 @@ def linear_regression(x, y):
     if ss_x == 0:
         raise ValueError("Linear regression requires variation in x.")
 
-    covariance = sum(
-        (a - mean_x) * (b - mean_y)
-        for a, b in zip(x_values, y_values)
-    )
+    covariance = sum((a - mean_x) * (b - mean_y) for a, b in zip(x_values, y_values))
 
     slope = covariance / ss_x
     intercept = mean_y - slope * mean_x
 
-    predictions = [
-        slope * value + intercept
-        for value in x_values
-    ]
+    predictions = [slope * value + intercept for value in x_values]
 
     ss_res = sum(
-        (actual - predicted) ** 2
-        for actual, predicted in zip(y_values, predictions)
+        (actual - predicted) ** 2 for actual, predicted in zip(y_values, predictions)
     )
 
-    ss_tot = sum(
-        (actual - mean_y) ** 2
-        for actual in y_values
-    )
+    ss_tot = sum((actual - mean_y) ** 2 for actual in y_values)
 
-    r_squared = (
-        1.0 - ss_res / ss_tot
-        if ss_tot != 0
-        else 1.0
-    )
+    r_squared = 1.0 - ss_res / ss_tot if ss_tot != 0 else 1.0
 
     return {
         "slope": slope,
@@ -141,11 +120,7 @@ def dataset_profile(rows):
     if not all(isinstance(row, dict) for row in rows):
         raise TypeError("rows must contain only dictionaries.")
 
-    columns = sorted({
-        key
-        for row in rows
-        for key in row.keys()
-    })
+    columns = sorted({key for row in rows for key in row})
 
     profile = {
         "row_count": len(rows),
@@ -158,16 +133,15 @@ def dataset_profile(rows):
         non_null = [value for value in values if value is not None]
 
         numeric = [
-            value for value in non_null
+            value
+            for value in non_null
             if isinstance(value, (int, float)) and not isinstance(value, bool)
         ]
 
         column_info = {
             "non_null_count": len(non_null),
             "null_count": len(values) - len(non_null),
-            "unique_count": len({
-                repr(value) for value in non_null
-            }),
+            "unique_count": len({repr(value) for value in non_null}),
         }
 
         if numeric and len(numeric) == len(non_null):
@@ -176,10 +150,7 @@ def dataset_profile(rows):
             column_info["minimum"] = min(numeric)
             column_info["maximum"] = max(numeric)
         else:
-            types = Counter(
-                type(value).__name__
-                for value in non_null
-            )
+            types = Counter(type(value).__name__ for value in non_null)
             column_info["type"] = "categorical_or_other"
             column_info["types"] = dict(types)
 

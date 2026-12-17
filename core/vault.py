@@ -2,11 +2,14 @@
 logged, or returned in reprs; `scrub` removes any known secret value from text.
 (Named vault.py to avoid shadowing the standard-library `secrets` module.)
 """
+
 from __future__ import annotations
 
 import os
 import re
-from typing import Any, Dict, List, Mapping, Optional
+from collections.abc import Mapping
+from typing import Any
+
 from core.redact import redact
 
 NAME_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
@@ -19,10 +22,10 @@ class SecretUnavailable(KeyError):
 
 
 class SecretBroker:
-    def __init__(self, env: Optional[Mapping[str, str]] = None):
+    def __init__(self, env: Mapping[str, str] | None = None):
         self._env = env if env is not None else os.environ
-        self._map: Dict[str, str] = {}
-        self.audit: List[Dict[str, Any]] = []
+        self._map: dict[str, str] = {}
+        self.audit: list[dict[str, Any]] = []
 
     def register(self, name: str, env_var: str) -> None:
         if not NAME_RE.match(name or "") or not ENV_RE.match(env_var or ""):
@@ -35,7 +38,9 @@ class SecretBroker:
         env_var = self._map.get(name)
         value = self._env.get(env_var, "") if env_var else ""
         outcome = "ok" if value else "unavailable"
-        self.audit.append({"name": name, "purpose": self.scrub(purpose)[:100], "outcome": outcome})
+        self.audit.append(
+            {"name": name, "purpose": self.scrub(purpose)[:100], "outcome": outcome}
+        )
         if not value:
             raise SecretUnavailable(name)
         return value
@@ -46,8 +51,9 @@ class SecretBroker:
 
     def scrub(self, text: Any) -> str:
         out = str(text)
-        for name, env_var in sorted(self._map.items(),
-                                    key=lambda kv: -len(self._env.get(kv[1], "") or "")):
+        for name, env_var in sorted(
+            self._map.items(), key=lambda kv: -len(self._env.get(kv[1], "") or "")
+        ):
             value = self._env.get(env_var, "")
             if value and len(value) >= MIN_SECRET_LEN:
                 out = out.replace(value, f"[REDACTED:{name}]")

@@ -1,4 +1,5 @@
 """CP-54: scheduler with injected clock."""
+
 import unittest
 
 from core.scheduler import Scheduler

@@ -6,6 +6,7 @@ NOT enforced: filesystem (no root restriction), network (socket monkeypatch
 is a best-effort egress hint only, easily bypassed), credentials (env vars
 visible to the child except the scrubbed allowlist).
 """
+
 from __future__ import annotations
 
 import os
@@ -13,6 +14,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+from typing import Any, cast
 
 DEFAULT_TIMEOUT_SECONDS = 10.0
 MAX_OUTPUT_BYTES = 1_048_576
@@ -148,9 +150,13 @@ def _create_windows_job_object():
 
 def _assign_process_to_job(job, proc: subprocess.Popen) -> None:
     """Assign a started process to a job. Raises _JobObjectError on failure."""
+    if sys.platform != "win32":
+        raise _JobObjectError("AssignProcessToJobObject", 0)
     import ctypes
 
-    ok = ctypes.windll.kernel32.AssignProcessToJobObject(job, int(proc._handle))
+    ok = ctypes.windll.kernel32.AssignProcessToJobObject(
+        job, int(cast(Any, proc)._handle)
+    )
     if not ok:
         raise _JobObjectError("AssignProcessToJobObject", ctypes.get_last_error())
 
@@ -163,6 +169,7 @@ def _kill_process_tree(pid: int) -> None:
                 ["taskkill", "/T", "/F", "/PID", str(pid)],
                 capture_output=True,
                 timeout=10,
+                check=False,
             )
         else:
             pgid = os.getpgid(pid)
@@ -172,7 +179,7 @@ def _kill_process_tree(pid: int) -> None:
                 os.kill(pid, signal.SIGKILL)
             else:
                 os.killpg(pgid, signal.SIGKILL)
-    except Exception:
+    except (OSError, TypeError, ValueError):
         pass
 
 
@@ -186,15 +193,15 @@ def _reap(proc: subprocess.Popen, grace_seconds: float = 5.0) -> None:
     try:
         proc.communicate(timeout=grace_seconds)
         return
-    except Exception:
+    except (OSError, subprocess.SubprocessError, ValueError, TypeError, AttributeError):
         pass
     try:
         proc.kill()
-    except Exception:
+    except (OSError, TypeError, ValueError):
         pass
     try:
         proc.wait(timeout=grace_seconds)
-    except Exception:
+    except (OSError, subprocess.SubprocessError, ValueError, TypeError, AttributeError):
         pass
 
 
@@ -207,9 +214,10 @@ def run_python(code: str, timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS) -> s
         raise ValueError("timeout_seconds must be positive.")
 
     with tempfile.TemporaryDirectory(prefix="jarvis_py_") as workdir:
-        creationflags = (
-            subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0
-        )
+        if sys.platform == "win32":
+            creationflags = subprocess.CREATE_NEW_PROCESS_GROUP
+        else:
+            creationflags = 0
         # F2c (gap documented): The child is still created before assignment,
         # so a brief window exists where it runs outside the job. Python's
         # subprocess.Popen does not expose a CREATE_SUSPENDED thread handle
@@ -246,7 +254,7 @@ def run_python(code: str, timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS) -> s
                     import ctypes
 
                     ctypes.windll.kernel32.CloseHandle(job_handle)
-                except Exception:
+                except (OSError, AttributeError, TypeError, ValueError, OverflowError):
                     pass
                 raise
         try:
@@ -263,7 +271,7 @@ def run_python(code: str, timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS) -> s
                     import ctypes
 
                     ctypes.windll.kernel32.CloseHandle(job_handle)
-                except Exception:
+                except (OSError, AttributeError, TypeError, ValueError, OverflowError):
                     pass
 
         if len(stdout or "") > MAX_OUTPUT_BYTES:

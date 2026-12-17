@@ -1,8 +1,8 @@
 from .capabilities import (
-    data_statistics,
     data_correlation,
-    linear_regression,
+    data_statistics,
     dataset_profile,
+    linear_regression,
 )
 
 
@@ -33,12 +33,8 @@ def register_data_science(agent):
                 "minimum": {"type": "number"},
                 "maximum": {"type": "number"},
                 "sum": {"type": "number"},
-                "sample_variance": {
-                    "type": ["number", "null"]
-                },
-                "sample_stddev": {
-                    "type": ["number", "null"]
-                },
+                "sample_variance": {"type": ["number", "null"]},
+                "sample_stddev": {"type": ["number", "null"]},
             },
             "required": [
                 "count",

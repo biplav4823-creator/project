@@ -3,16 +3,19 @@
 Pure functions over event dicts (event_type, step_id, payload, timestamp).
 No network, no LLM. Payloads are redacted before they leave this module.
 """
+
 from __future__ import annotations
 
 import argparse
 import json
-import re
+import sqlite3
 import sys
 from collections import Counter
+from collections.abc import Iterable
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any
+
 from core.redact import redact_value
 
 FAILURE_EVENTS = {"execution_failed", "execution_unknown", "execution_not_started"}
@@ -24,30 +27,35 @@ def redact(value: Any, _depth: int = 0) -> Any:
     return redact_value(value, _depth=_depth, max_str=MAX_STR)
 
 
-def _parse_ts(raw: Any) -> Optional[datetime]:
+def _parse_ts(raw: Any) -> datetime | None:
     if not isinstance(raw, str):
         return None
     try:
-        return datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        return datetime.fromisoformat(raw)
     except ValueError:
         return None
 
 
-def _num(payload: Dict[str, Any], key: str) -> float:
+def _num(payload: dict[str, Any], key: str) -> float:
     value = payload.get(key)
-    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else 0.0
+    return (
+        float(value)
+        if isinstance(value, (int, float)) and not isinstance(value, bool)
+        else 0.0
+    )
 
 
-def build_trace(job_id: str, events: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
+def build_trace(job_id: str, events: Iterable[dict[str, Any]]) -> dict[str, Any]:
     events = list(events)
     by_type: Counter = Counter()
-    steps: Dict[Any, Dict[str, Any]] = {}
-    decisions: List[Dict[str, Any]] = []
+    steps: dict[Any, dict[str, Any]] = {}
+    decisions: list[dict[str, Any]] = []
     totals = {"prompt_tokens": 0.0, "completion_tokens": 0.0, "cost_usd": 0.0}
 
     for event in events:
         etype = str(event.get("event_type"))
-        payload = event.get("payload") if isinstance(event.get("payload"), dict) else {}
+        raw_payload = event.get("payload")
+        payload: dict[str, Any] = raw_payload if isinstance(raw_payload, dict) else {}
         step_id = event.get("step_id")
         ts = _parse_ts(event.get("timestamp") or event.get("created_at"))
         by_type[etype] += 1
@@ -58,7 +66,13 @@ def build_trace(job_id: str, events: Iterable[Dict[str, Any]]) -> Dict[str, Any]
         if step_id is not None:
             step = steps.setdefault(
                 step_id,
-                {"attempts": 0, "reused": 0, "failures": 0, "_first": None, "_last": None},
+                {
+                    "attempts": 0,
+                    "reused": 0,
+                    "failures": 0,
+                    "_first": None,
+                    "_last": None,
+                },
             )
             if etype == "execution_started":
                 step["attempts"] += 1
@@ -103,9 +117,13 @@ def build_trace(job_id: str, events: Iterable[Dict[str, Any]]) -> Dict[str, Any]
     }
 
 
-def export_jsonl(trace: Dict[str, Any], path: str) -> None:
-    lines = [{"kind": "summary", **{k: v for k, v in trace.items() if k != "decisions"}}]
-    lines += [{"kind": "decision", "job_id": trace["job_id"], **d} for d in trace["decisions"]]
+def export_jsonl(trace: dict[str, Any], path: str) -> None:
+    lines = [
+        {"kind": "summary", **{k: v for k, v in trace.items() if k != "decisions"}}
+    ]
+    lines += [
+        {"kind": "decision", "job_id": trace["job_id"], **d} for d in trace["decisions"]
+    ]
     Path(path).write_text(
         "\n".join(json.dumps(line, sort_keys=True) for line in lines) + "\n",
         encoding="utf-8",
@@ -115,7 +133,9 @@ def export_jsonl(trace: Dict[str, Any], path: str) -> None:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python -m core.trace")
     parser.add_argument("job_id")
-    parser.add_argument("--db", help="State database path (default: application default).")
+    parser.add_argument(
+        "--db", help="State database path (default: application default)."
+    )
     parser.add_argument("--out", help="Write JSON Lines export to this path.")
     args = parser.parse_args(argv)
 
@@ -128,7 +148,7 @@ def main(argv=None) -> int:
         agent.orchestrator.state_store = StateStore(args.db)
     try:
         events = agent.get_execution_history(args.job_id)
-    except Exception as exc:
+    except (sqlite3.Error, OSError, ValueError, TypeError) as exc:
         print(f"ERROR: cannot read history ({type(exc).__name__}).", file=sys.stderr)
         return 1
     trace = build_trace(args.job_id, events)

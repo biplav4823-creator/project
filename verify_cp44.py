@@ -4,6 +4,7 @@ Offline. Every stateful test uses a temporary database. Integration tests use
 the real ``Recovery`` (not a stub) so the runtime -> executor -> recovery
 chain is exercised end to end.
 """
+
 import json
 import os
 import tempfile
@@ -11,11 +12,10 @@ import unittest
 from pathlib import Path
 
 from core.errors import (
-    ErrorInfo,
-    ExecutionNotStartedError,
-    OUTCOME_FAILED,
     OUTCOME_NOT_STARTED,
     OUTCOME_UNKNOWN,
+    ErrorInfo,
+    ExecutionNotStartedError,
     ToolFailure,
     classify,
 )
@@ -40,7 +40,12 @@ class AuthenticationError(Exception):
 class ClassificationTests(unittest.TestCase):
     def test_classification_table(self):
         cases = [
-            (ConnectionRefusedError(SECRET), "connection_refused", True, OUTCOME_UNKNOWN),
+            (
+                ConnectionRefusedError(SECRET),
+                "connection_refused",
+                True,
+                OUTCOME_UNKNOWN,
+            ),
             (TimeoutError(SECRET), "timeout", True, OUTCOME_UNKNOWN),
             (APITimeoutError(SECRET), "timeout", True, OUTCOME_UNKNOWN),
             (ConnectionResetError(SECRET), "connection", True, OUTCOME_UNKNOWN),
@@ -117,9 +122,7 @@ class RecoveryDecisionTests(unittest.TestCase):
 
         for flag in (None, False):
             with self.subTest(tool_idempotent=flag):
-                held = self.recovery.recover(
-                    TimeoutError(SECRET), tool_idempotent=flag
-                )
+                held = self.recovery.recover(TimeoutError(SECRET), tool_idempotent=flag)
                 self.assertEqual(held.action, "ABORT")
                 self.assertFalse(held.retryable)
                 self.assertTrue(held.human_intervention_required)
@@ -231,9 +234,7 @@ class AgentIntegrationTests(unittest.TestCase):
 
     def dump(self, agent, store, job_id):
         events = agent.get_execution_history(job_id)
-        return json.dumps(
-            {"state": store.load(job_id), "events": events}, default=str
-        )
+        return json.dumps({"state": store.load(job_id), "events": events}, default=str)
 
     def event_types(self, agent, job_id):
         return [e["event_type"] for e in agent.get_execution_history(job_id)]
@@ -251,7 +252,9 @@ class AgentIntegrationTests(unittest.TestCase):
         self.assertEqual(state.status, "failed", state.status)
         self.assertEqual(calls["n"], 1)
         self.assertNotIn("recovery_retry", self.event_types(agent, state.job_id))
-        self.assertEqual(store.load(state.job_id)["executions"][-1]["status"], "UNKNOWN")
+        self.assertEqual(
+            store.load(state.job_id)["executions"][-1]["status"], "UNKNOWN"
+        )
         self.assertNotIn(SECRET, self.dump(agent, store, state.job_id))
 
     def test_connection_refused_retries_once_for_idempotent_tool(self):
@@ -288,7 +291,9 @@ class AgentIntegrationTests(unittest.TestCase):
         self.assertEqual(state.status, "failed", state.status)
         self.assertEqual(calls["n"], 1)
         self.assertNotIn("recovery_retry", self.event_types(agent, state.job_id))
-        self.assertEqual(store.load(state.job_id)["executions"][-1]["status"], "UNKNOWN")
+        self.assertEqual(
+            store.load(state.job_id)["executions"][-1]["status"], "UNKNOWN"
+        )
         self.assertIn("execution_unknown", self.event_types(agent, state.job_id))
         with self.assertRaisesRegex(RuntimeError, "manual reconciliation"):
             agent.resume(state.job_id)
@@ -340,8 +345,6 @@ class AgentIntegrationTests(unittest.TestCase):
             "resume_blocked_uncertain_execution",
             self.event_types(agent, state.job_id),
         )
-
-
 
     def reject_once_verifier(self):
         from core.verifier import Verifier

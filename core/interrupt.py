@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, ClassVar
 
 from core.approval import Interrupt
 
@@ -19,12 +19,12 @@ class InterruptEngine:
     for retry, replan, and escalation decisions.
     """
 
-    RISK_TRIGGERS = {
+    RISK_TRIGGERS: ClassVar[dict[str, str]] = {
         "medium": "medium_risk",
         "high": "high_risk",
     }
 
-    PERMISSION_TRIGGERS = {
+    PERMISSION_TRIGGERS: ClassVar[dict[str, str]] = {
         "filesystem_write": "external_side_effect",
         "network_access": "external_side_effect",
         "process_control": "process_control",
@@ -60,9 +60,7 @@ class InterruptEngine:
         for permission in capability.permissions or []:
             trigger = self.PERMISSION_TRIGGERS.get(permission)
 
-            if trigger and not any(
-                item.name == trigger for item in interrupts
-            ):
+            if trigger and not any(item.name == trigger for item in interrupts):
                 interrupts.append(
                     self._interrupt(
                         trigger,

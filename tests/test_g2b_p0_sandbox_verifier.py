@@ -1,11 +1,9 @@
 """G2b-P0 tests: python_tool subprocess sandbox, semantic Verifier, post_execution interrupts."""
+
 import os
-import tempfile
 import unittest
 
-from core.agent import Agent
 from core.interrupt import InterruptEngine
-from core.state_store import StateStore
 from core.verifier import Verifier
 from tools.python_tool import run_python
 
@@ -23,7 +21,7 @@ class PythonSandboxTests(unittest.TestCase):
             )
             self.assertIn("secret=None", out)
             self.assertNotIn(secret_val, out)
-            pid_line = [ln for ln in out.splitlines() if ln.startswith("pid=")][0]
+            pid_line = next(ln for ln in out.splitlines() if ln.startswith("pid="))
             child_pid = int(pid_line.split("=", 1)[1])
             self.assertNotEqual(child_pid, os.getpid())
         finally:
@@ -34,7 +32,9 @@ class PythonSandboxTests(unittest.TestCase):
 
     def test_blocks_network_egress_and_raises_on_error(self):
         with self.assertRaises(RuntimeError):
-            run_python("import socket; s = socket.socket(); s.connect(('127.0.0.1', 80))")
+            run_python(
+                "import socket; s = socket.socket(); s.connect(('127.0.0.1', 80))"
+            )
 
     def test_timeout_kills_infinite_loop(self):
         import time
@@ -50,7 +50,9 @@ class PythonSandboxTests(unittest.TestCase):
 class SemanticVerifierTests(unittest.TestCase):
     def test_rejects_traceback_and_empty_strings(self):
         v = Verifier()
-        tb_res = v.verify("Traceback (most recent call last):\n  File '<string>', line 1\nValueError: bad")
+        tb_res = v.verify(
+            "Traceback (most recent call last):\n  File '<string>', line 1\nValueError: bad"
+        )
         self.assertFalse(tb_res["verified"])
         self.assertEqual(tb_res["status"], "failed")
 
@@ -60,8 +62,14 @@ class SemanticVerifierTests(unittest.TestCase):
 
     def test_post_execution_interrupt_on_indeterminate_result(self):
         engine = InterruptEngine()
-        cap = type("Cap", (), {"name": "calc", "risk": "low", "permissions": [], "interrupts": []})()
-        res = engine.post_execution(cap, {"verified": False, "status": "indeterminate"}, step_id=1)
+        cap = type(
+            "Cap",
+            (),
+            {"name": "calc", "risk": "low", "permissions": [], "interrupts": []},
+        )()
+        res = engine.post_execution(
+            cap, {"verified": False, "status": "indeterminate"}, step_id=1
+        )
         self.assertEqual(res.action, "interrupt")
         self.assertEqual(len(res.interrupts), 1)
         self.assertEqual(res.interrupts[0].name, "indeterminate_outcome")
