@@ -1,6 +1,7 @@
 import ctypes
 import os
 import pathlib
+import sys
 import tempfile
 import urllib.parse
 from typing import Any
@@ -104,7 +105,7 @@ def _verify_handle_within_roots(
     roots: list[pathlib.Path],
     expected_resolved: pathlib.Path | None = None,
 ) -> None:
-    if os.name != "nt":
+    if sys.platform != "win32":
         try:
             fd = file_obj.fileno()
         except Exception as exc:

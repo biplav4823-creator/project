@@ -150,6 +150,8 @@ def _create_windows_job_object():
 
 def _assign_process_to_job(job, proc: subprocess.Popen) -> None:
     """Assign a started process to a job. Raises _JobObjectError on failure."""
+    if sys.platform != "win32":
+        raise _JobObjectError("AssignProcessToJobObject", 0)
     import ctypes
 
     ok = ctypes.windll.kernel32.AssignProcessToJobObject(
@@ -212,9 +214,10 @@ def run_python(code: str, timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS) -> s
         raise ValueError("timeout_seconds must be positive.")
 
     with tempfile.TemporaryDirectory(prefix="jarvis_py_") as workdir:
-        creationflags = (
-            subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0
-        )
+        if sys.platform == "win32":
+            creationflags = subprocess.CREATE_NEW_PROCESS_GROUP
+        else:
+            creationflags = 0
         # F2c (gap documented): The child is still created before assignment,
         # so a brief window exists where it runs outside the job. Python's
         # subprocess.Popen does not expose a CREATE_SUSPENDED thread handle
