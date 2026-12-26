@@ -57,6 +57,7 @@ def _emit_model_event(
     if _model_event_callback:
         try:
             err_payload = None
+            sealed_b64 = None
             if error is not None:
                 if isinstance(error, BaseException):
                     retryable = isinstance(
@@ -69,6 +70,11 @@ def _emit_model_event(
                         correlation_id=_current_job_id.get(),
                     )
                 elif isinstance(error, dict):
+                    sealed_b64 = error.get("sealed_error_b64")
+                    if sealed_b64 is not None:
+                        error = {
+                            k: v for k, v in error.items() if k != "sealed_error_b64"
+                        }
                     err_payload = redact_value(error)
                 else:
                     err_payload = redact_error_payload(
@@ -77,23 +83,68 @@ def _emit_model_event(
                         retryable=False,
                         correlation_id=_current_job_id.get(),
                     )
-            _model_event_callback(
-                {
-                    "event_type": "model_call",
-                    "job_id": _current_job_id.get(),
-                    "payload": {
-                        "provider": provider,
-                        "model": model,
-                        "prompt_chars": prompt_chars,
-                        "response_chars": response_chars,
-                        "latency_ms": latency_ms,
-                        "success": success,
-                        "error": err_payload,
-                    },
-                }
-            )
+            event = {
+                "event_type": "model_call",
+                "job_id": _current_job_id.get(),
+                "payload": {
+                    "provider": provider,
+                    "model": model,
+                    "prompt_chars": prompt_chars,
+                    "response_chars": response_chars,
+                    "latency_ms": latency_ms,
+                    "success": success,
+                    "error": err_payload,
+                },
+            }
+            if sealed_b64 is not None:
+                event["sealed_error_b64"] = sealed_b64
+            _model_event_callback(event)
         except Exception:  # noqa: BLE001, S110 -- provider fallback/telemetry-never-break
             pass  # Never let event emission break the main flow
+
+
+def _maybe_seal_error(payload: dict[str, Any]) -> dict[str, Any]:
+    """Optionally seal the redacted error payload (env-gated, default off).
+
+    When crypto seal is enabled and a public key is configured, adds a
+    ``sealed_error_b64`` field to a copy of the payload. Returns the payload
+    unchanged if disabled, keys are missing, the payload is too large, or
+    sealing fails (fail-open to the already-redacted payload).
+    """
+    try:
+        import base64 as _b64
+        import json as _json
+
+        import core.crypto_seal as cs
+        from core.config import crypto_seal_config
+
+        cfg = crypto_seal_config()
+        if not cfg.get("enabled"):
+            return payload
+        ec_pub = cfg.get("ec_public_pem")
+        rsa_pub = cfg.get("rsa_public_pem")
+        if ec_pub is None and rsa_pub is None:
+            return payload
+        data = _json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode(
+            "utf-8"
+        )
+        if len(data) > cs.MAX_PLAINTEXT:
+            return payload
+        aad = cfg.get("aad")
+        if aad is None:
+            aad = b"jarvis-secret-v1"
+        if ec_pub is not None:
+            res = cs.seal_ecdh(data, ec_public_pem=ec_pub, aad=aad)
+        else:
+            res = cs.seal_rsa(data, rsa_public_pem=rsa_pub, aad=aad)
+        if not res.ok:
+            return payload
+        sealed = _b64.urlsafe_b64encode(res.value).rstrip(b"=").decode("ascii")
+        out = dict(payload)
+        out["sealed_error_b64"] = sealed
+        return out
+    except Exception:  # noqa: BLE001 -- sealing is optional, never break errors
+        return payload
 
 
 _active_model = OMNIROUTE_MODEL
@@ -261,6 +312,7 @@ def _ask_omniroute(messages, model):
             retryable=isinstance(e, (requests.Timeout, requests.ConnectionError)),
             correlation_id=_current_job_id.get(),
         )
+        err = _maybe_seal_error(err)
         _emit_model_event("omniroute", model, prompt_chars, 0, latency_ms, False, err)
         redacted_message, changed = safe_error_message(e)
         if changed:
@@ -304,6 +356,7 @@ def _ask_ollama(messages, ollama_url=None, ollama_model=None):
             retryable=isinstance(e, (requests.Timeout, requests.ConnectionError)),
             correlation_id=_current_job_id.get(),
         )
+        err = _maybe_seal_error(err)
         _emit_model_event("ollama", model, prompt_chars, 0, latency_ms, False, err)
         redacted_message, changed = safe_error_message(e)
         if changed:
