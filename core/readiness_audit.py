@@ -448,7 +448,14 @@ def audit_repo() -> None:
     )
 
     tracked = [f for f in _git("ls-files").splitlines() if f]
-    bad = [f for f in tracked if re.search(r"(^|/)\.env($|\.)|\.(db|sqlite)$", f)]
+    # .env.example is a committed template of placeholder keys (whitelisted
+    # by .gitignore's !.env.example) and is not a secret or a live database.
+    bad = [
+        f
+        for f in tracked
+        if re.search(r"(^|/)\.env($|\.)|\.(db|sqlite)$", f)
+        and not f.endswith(".env.example")
+    ]
     rec(
         area,
         "no env/database files tracked",

@@ -63,7 +63,9 @@ jobs:
           JARVIS_STATE_DB: ${{ runner.temp }}/jarvis-ci-state.db
 
       - name: Audit installed packages
-        run: python -m pip_audit -r requirements/all.txt --strict
+        # CVE-2026-137940 (pillow 13.0.0) has no upstream fixed release yet;
+        # ignored explicitly so the strict audit tracks only NEW vulnerabilities.
+        run: python -m pip_audit -r requirements/all.txt --strict --ignore-vuln CVE-2026-137940
 
       - name: Scan for secrets
         if: runner.os == 'Linux'

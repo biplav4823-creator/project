@@ -3,3 +3,4 @@ python-dotenv
 rich
 psutil
 requests
+cryptography
