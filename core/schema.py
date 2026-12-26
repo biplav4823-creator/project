@@ -11,10 +11,7 @@ def _matches_type(value: Any, expected: str) -> bool:
     if expected == "integer":
         return isinstance(value, int) and not isinstance(value, bool)
     if expected == "number":
-        return (
-            isinstance(value, (int, float))
-            and not isinstance(value, bool)
-        )
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
     if expected == "boolean":
         return isinstance(value, bool)
     if expected == "object":
@@ -33,9 +30,7 @@ def validate(value: Any, schema: dict[str, Any], path: str = "$") -> None:
     expected = schema.get("type")
 
     if expected and not _matches_type(value, expected):
-        raise SchemaError(
-            f"{path}: expected {expected}, got {type(value).__name__}"
-        )
+        raise SchemaError(f"{path}: expected {expected}, got {type(value).__name__}")
 
     if expected == "object":
         if not isinstance(value, dict):
@@ -46,16 +41,12 @@ def validate(value: Any, schema: dict[str, Any], path: str = "$") -> None:
 
         for name in required:
             if name not in value:
-                raise SchemaError(
-                    f"{path}: missing required property '{name}'"
-                )
+                raise SchemaError(f"{path}: missing required property '{name}'")
 
         if schema.get("additionalProperties") is False:
             unknown = set(value) - set(properties)
             if unknown:
-                raise SchemaError(
-                    f"{path}: unexpected properties {sorted(unknown)}"
-                )
+                raise SchemaError(f"{path}: unexpected properties {sorted(unknown)}")
 
         for name, child_schema in properties.items():
             if name in value:

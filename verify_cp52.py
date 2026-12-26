@@ -1,4 +1,5 @@
 """CP-52: memory store. Offline; in-memory SQLite."""
+
 import unittest
 
 from core.memory import MemoryStore

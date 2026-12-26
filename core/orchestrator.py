@@ -2,27 +2,26 @@ import ast
 import inspect
 import re
 import uuid
-from datetime import datetime, timezone
-from dataclasses import asdict
+from datetime import UTC, datetime
 
-from core.state import JobState, StepState, ExecutionRecord
-from core.guardrail import Guardrail
 from core.approval import ApprovalGate
-from core.interrupt import InterruptEngine
-from core.recovery import Recovery, RecoveryDecision
-from core.state_store import StateStore
-from core.context import Context
-from core.tool_runtime import ToolRuntime
-from core.errors import CapabilityNotDeclaredError, classify
-from core.vault import SecretBroker
-from core.owner import OwnerPolicy
-from core.memory import MemoryStore
-from core.scheduler import Scheduler
 from core.artifacts import ArtifactStore
+from core.context import Context
 from core.delegation import Budget
-from core.skill_manifest import SkillRegistry, McpAllowlist
-from core.dag import validate as validate_dag, run_dag
-from .llm import set_job_id, reset_job_id
+from core.errors import CapabilityNotDeclaredError, classify
+from core.guardrail import Guardrail
+from core.interrupt import InterruptEngine
+from core.memory import MemoryStore
+from core.owner import OwnerPolicy
+from core.recovery import Recovery, RecoveryDecision
+from core.scheduler import Scheduler
+from core.skill_manifest import McpAllowlist, SkillRegistry
+from core.state import ExecutionRecord, JobState, StepState
+from core.state_store import StateStore
+from core.tool_runtime import ToolRuntime
+from core.vault import SecretBroker
+
+from .llm import reset_job_id, set_job_id
 
 
 class Orchestrator:
@@ -87,13 +86,9 @@ class Orchestrator:
             allow_high=True,
         )
 
-        self.interrupt_engine = (
-            interrupt_engine or InterruptEngine()
-        )
+        self.interrupt_engine = interrupt_engine or InterruptEngine()
 
-        self.approval_gate = (
-            approval_gate or ApprovalGate()
-        )
+        self.approval_gate = approval_gate or ApprovalGate()
 
         self.recovery = recovery or Recovery()
         self.state_store = state_store or StateStore()
@@ -158,7 +153,7 @@ class Orchestrator:
                 r"\b(the\s+)?(previous|prior|last)\s+(result|answer|value)\b",
                 latest_text,
                 resolved,
-                flags=re.I,
+                flags=re.IGNORECASE,
             )
 
             resolved = re.sub(
@@ -166,7 +161,7 @@ class Orchestrator:
                 latest_text,
                 resolved,
                 count=1,
-                flags=re.I,
+                flags=re.IGNORECASE,
             )
 
         return resolved
@@ -212,9 +207,8 @@ class Orchestrator:
         )
 
         expression = (
-            text[len(prefix):].strip()
-            if prefix
-            and text.lower().startswith(prefix)
+            text[len(prefix) :].strip()
+            if prefix and text.lower().startswith(prefix)
             else text
         )
 
@@ -250,13 +244,13 @@ class Orchestrator:
                 if re.match(
                     pattern,
                     expression,
-                    flags=re.I,
+                    flags=re.IGNORECASE,
                 ):
                     expression = re.sub(
                         pattern,
                         replacement_expr,
                         expression,
-                        flags=re.I,
+                        flags=re.IGNORECASE,
                     )
                     break
 
@@ -268,7 +262,7 @@ class Orchestrator:
                 r"^\s*of\s+",
                 "",
                 expression,
-                flags=re.I,
+                flags=re.IGNORECASE,
             )
 
             variable = None
@@ -276,18 +270,14 @@ class Orchestrator:
             match = re.search(
                 r"\s+(?:with\s+respect\s+to|wrt)\s+([A-Za-z_]\w*)\s*$",
                 expression,
-                flags=re.I,
+                flags=re.IGNORECASE,
             )
 
             if match:
                 variable = match.group(1)
-                expression = expression[
-                    :match.start()
-                ].strip()
+                expression = expression[: match.start()].strip()
 
-            arguments = {
-                "expression": expression
-            }
+            arguments = {"expression": expression}
 
             if variable:
                 arguments["variable"] = variable
@@ -299,7 +289,7 @@ class Orchestrator:
                 r"^\s*(?:the\s+)?equation\s+",
                 "",
                 expression,
-                flags=re.I,
+                flags=re.IGNORECASE,
             )
 
             variable = None
@@ -307,18 +297,14 @@ class Orchestrator:
             match = re.search(
                 r"\s+(?:for|with\s+respect\s+to|wrt)\s+([A-Za-z_]\w*)\s*$",
                 expression,
-                flags=re.I,
+                flags=re.IGNORECASE,
             )
 
             if match:
                 variable = match.group(1)
-                expression = expression[
-                    :match.start()
-                ].strip()
+                expression = expression[: match.start()].strip()
 
-            arguments = {
-                "expression": expression
-            }
+            arguments = {"expression": expression}
 
             if variable:
                 arguments["variable"] = variable
@@ -330,7 +316,7 @@ class Orchestrator:
                 r"^\s*(?:the\s+)?system\s+",
                 "",
                 expression,
-                flags=re.I,
+                flags=re.IGNORECASE,
             )
 
             equations = [
@@ -338,15 +324,13 @@ class Orchestrator:
                 for part in re.split(
                     r"\s+and\s+|,\s*",
                     equations_text,
-                    flags=re.I,
+                    flags=re.IGNORECASE,
                 )
                 if part.strip()
             ]
 
             if not equations:
-                raise ValueError(
-                    "No equations found for solve_system."
-                )
+                raise ValueError("No equations found for solve_system.")
 
             variables = sorted(
                 set(
@@ -360,7 +344,8 @@ class Orchestrator:
             variables = [
                 value
                 for value in variables
-                if value.lower() not in {
+                if value.lower()
+                not in {
                     "and",
                     "or",
                     "the",
@@ -385,19 +370,11 @@ class Orchestrator:
             )
 
             if not match:
-                raise ValueError(
-                    "Matrix data not found in request."
-                )
+                raise ValueError("Matrix data not found in request.")
 
-            return {
-                "matrix": ast.literal_eval(
-                    match.group(0)
-                )
-            }
+            return {"matrix": ast.literal_eval(match.group(0))}
 
-        return {
-            "expression": expression
-        }
+        return {"expression": expression}
 
     # =========================================================
     # STATE PERSISTENCE
@@ -410,7 +387,6 @@ class Orchestrator:
             step_id=step_id,
             payload=payload or {},
         )
-
 
     # =========================================================
     # CONTEXT UPDATE
@@ -436,7 +412,6 @@ class Orchestrator:
     # EXECUTION HISTORY
     # =========================================================
 
-
     def get_execution_history(self, job_id):
         """Return the recorded execution events for a job."""
         if not job_id:
@@ -447,9 +422,6 @@ class Orchestrator:
     # =========================================================
     # MAIN EXECUTION
     # =========================================================
-
-
-
 
     # =========================================================
     # CP-28: DURABLE LIFECYCLE
@@ -514,9 +486,7 @@ class Orchestrator:
         data = self.state_store.load(job_id)
 
         if data is None:
-            raise ValueError(
-                f"No persisted job found for job_id: {job_id}"
-            )
+            raise ValueError(f"No persisted job found for job_id: {job_id}")
 
         return self._state_from_dict(data)
 
@@ -539,10 +509,7 @@ class Orchestrator:
         }
 
     def _waiting_step(self, state, step_id=None):
-        waiting = [
-            s.id for s in state.plan
-            if s.status == "waiting_approval"
-        ]
+        waiting = [s.id for s in state.plan if s.status == "waiting_approval"]
 
         if not waiting:
             raise ValueError("Job has no step waiting for approval.")
@@ -551,9 +518,7 @@ class Orchestrator:
             return waiting[0]
 
         if step_id not in waiting:
-            raise ValueError(
-                f"Step {step_id} is not waiting for approval."
-            )
+            raise ValueError(f"Step {step_id} is not waiting for approval.")
 
         return step_id
 
@@ -652,8 +617,7 @@ class Orchestrator:
 
         if state.status != "waiting_approval":
             raise ValueError(
-                "Job is not waiting for approval (status: "
-                + state.status + ")."
+                "Job is not waiting for approval (status: " + state.status + ")."
             )
 
         target = self._waiting_step(state, step_id)
@@ -685,8 +649,7 @@ class Orchestrator:
 
         if state.status != "waiting_approval":
             raise ValueError(
-                "Job is not waiting for approval (status: "
-                + state.status + ")."
+                "Job is not waiting for approval (status: " + state.status + ")."
             )
 
         target = self._waiting_step(state, step_id)
@@ -726,10 +689,7 @@ class Orchestrator:
             return self.explainer.explain(state)
 
         for raw, step in zip(plan["steps"], state.plan):
-            if (
-                step.id in state.completed_steps
-                or step.status == "completed"
-            ):
+            if step.id in state.completed_steps or step.status == "completed":
                 self._record_event(
                     state,
                     "step_skipped_on_resume",
@@ -800,9 +760,7 @@ class Orchestrator:
             return "failed"
 
         deps = [
-            x
-            for x in state.intermediate_results
-            if x.get("step") in step.depends_on
+            x for x in state.intermediate_results if x.get("step") in step.depends_on
         ]
 
         capability = raw.get("capability")
@@ -827,7 +785,7 @@ class Orchestrator:
                     tools,
                 )
 
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 -- orchestrator/scheduler/dag/delegation/evals arbitrary-callable failure recorded+continue
                 info = classify(exc)
                 attempts = state.recovery_attempts.get(step.id, 0)
                 recover_method = self.recovery.recover
@@ -847,7 +805,7 @@ class Orchestrator:
                     if callable(idempotency_lookup):
                         try:
                             tool_idempotent = bool(idempotency_lookup(capability))
-                        except Exception:
+                        except Exception:  # noqa: BLE001 -- orchestrator/scheduler/dag/delegation/evals arbitrary-callable failure recorded+continue
                             tool_idempotent = None
                     recovery_result = recover_method(
                         exc, tool_idempotent=tool_idempotent
@@ -885,10 +843,7 @@ class Orchestrator:
 
                 state.execution_context["recovery"] = recovery_payload
 
-                if (
-                    recovery_action == "RETRY"
-                    and attempts < max_attempts
-                ):
+                if recovery_action == "RETRY" and attempts < max_attempts:
                     attempts += 1
                     state.recovery_attempts[step.id] = attempts
                     state.execution_context["recovery_attempts"] = attempts
@@ -931,9 +886,7 @@ class Orchestrator:
 
         if route.action != "tool" or not route.tool:
             raise RuntimeError(
-                "Router did not select a tool for '"
-                + step.description
-                + "'"
+                "Router did not select a tool for '" + step.description + "'"
             )
 
         self._record_event(
@@ -963,21 +916,17 @@ class Orchestrator:
                     skill = skill_manager.get(step.skill)
                 except KeyError as exc:
                     raise RuntimeError(
-                        f"Step {step.id!r} references unknown skill "
-                        f"{step.skill!r}."
+                        f"Step {step.id!r} references unknown skill {step.skill!r}."
                     ) from exc
                 if skill is None:
                     raise RuntimeError(
-                        f"Step {step.id!r} references unknown skill "
-                        f"{step.skill!r}."
+                        f"Step {step.id!r} references unknown skill {step.skill!r}."
                     )
 
             if skill is not None and route.tool not in skill.capabilities():
                 raise CapabilityNotDeclaredError(route.tool)
 
-            effective_contract = build_effective_contract(
-                capability_contract, skill
-            )
+            effective_contract = build_effective_contract(capability_contract, skill)
 
             self.guardrail.check(
                 effective_contract,
@@ -1004,9 +953,7 @@ class Orchestrator:
                 state.record_interrupts(interrupt_result.interrupts)
                 self._persist_state(state)
 
-            tool_approval_check = getattr(
-                self.tool_runtime, "requires_approval", None
-            )
+            tool_approval_check = getattr(self.tool_runtime, "requires_approval", None)
             tool_requires_approval = (
                 bool(tool_approval_check(route.tool))
                 if callable(tool_approval_check)
@@ -1066,7 +1013,7 @@ class Orchestrator:
             attempt=execution_attempt,
             idempotency_key=idempotency_key,
             status="RUNNING",
-            started_at=datetime.now(timezone.utc).isoformat(),
+            started_at=datetime.now(UTC).isoformat(),
         )
         state.executions.append(execution)
         self._persist_state(state)
@@ -1107,9 +1054,12 @@ class Orchestrator:
                     "effective_risk": effective_contract.risk,
                 }
                 try:
-                    params = inspect.signature(self.executor.execute).parameters.values()
+                    params = inspect.signature(
+                        self.executor.execute
+                    ).parameters.values()
                     if any(
-                        p.name == "idempotency_key" or p.kind == inspect.Parameter.VAR_KEYWORD
+                        p.name == "idempotency_key"
+                        or p.kind == inspect.Parameter.VAR_KEYWORD
                         for p in params
                     ):
                         exec_kwargs["idempotency_key"] = idempotency_key
@@ -1135,7 +1085,7 @@ class Orchestrator:
                 "failed": "execution_failed",
             }
             execution.status = status_by_outcome[info.outcome]
-            execution.completed_at = datetime.now(timezone.utc).isoformat()
+            execution.completed_at = datetime.now(UTC).isoformat()
             execution.result = result
             self._persist_state(state)
             self._record_event(
@@ -1155,7 +1105,7 @@ class Orchestrator:
 
         # A returned invocation is successful independently of later checks.
         execution.status = "SUCCEEDED"
-        execution.completed_at = datetime.now(timezone.utc).isoformat()
+        execution.completed_at = datetime.now(UTC).isoformat()
         execution.result = result
         self._persist_state(state)
         self._record_event(
@@ -1190,9 +1140,7 @@ class Orchestrator:
                     },
                 },
             )
-            raise RuntimeError(
-                f"Output validation failed: {info.message}"
-            ) from exc
+            raise RuntimeError(f"Output validation failed: {info.message}") from exc
 
         # Normalize verifier exceptions to non-retryable RuntimeError failures.
         try:
@@ -1222,22 +1170,17 @@ class Orchestrator:
         verification_status = verified.get("status")
         if verification_status is None:
             verification_status = (
-                "passed"
-                if verified.get("verified") is True
-                else "indeterminate"
+                "passed" if verified.get("verified") is True else "indeterminate"
             )
 
         verification_passed = (
-            verification_status == "passed"
-            and verified.get("verified") is True
+            verification_status == "passed" and verified.get("verified") is True
         )
 
         if not verification_passed:
             from core.trace import redact
 
-            reason = str(
-                redact(verified.get("reason") or "Verification did not pass.")
-            )
+            reason = str(redact(verified.get("reason") or "Verification did not pass."))
             self._commit(
                 state,
                 {
@@ -1275,8 +1218,7 @@ class Orchestrator:
 
             if post_interrupt.action != "continue":
                 raise RuntimeError(
-                    "Post-execution interrupt: "
-                    + str(post_interrupt.interrupts)
+                    "Post-execution interrupt: " + str(post_interrupt.interrupts)
                 )
 
         state.complete_step(step.id, verified)
@@ -1296,9 +1238,7 @@ class Orchestrator:
         job_id = f"job-{uuid.uuid4().hex[:12]}"
         token = set_job_id(job_id)
         try:
-            plan = self.planner.plan(
-                user_input
-            )
+            plan = self.planner.plan(user_input)
         finally:
             reset_job_id(token)
 
@@ -1317,9 +1257,7 @@ class Orchestrator:
                 capability=s.get("capability"),
                 skill=s.get("skill"),
                 candidates=s.get("candidates", []),
-                result=s.get(
-                    "result"
-                ),
+                result=s.get("result"),
             )
             for s in plan["steps"]
         ]

@@ -12,6 +12,7 @@ Design rules (CP-44):
     unknown     - the call may or may not have run (retry only if idempotent)
     failed      - the call ran and failed deterministically
 """
+
 from __future__ import annotations
 
 import os
@@ -21,9 +22,7 @@ from dataclasses import asdict, dataclass
 OUTCOME_NOT_STARTED = "not_started"
 OUTCOME_UNKNOWN = "unknown"
 OUTCOME_FAILED = "failed"
-VALID_OUTCOMES = frozenset(
-    {OUTCOME_NOT_STARTED, OUTCOME_UNKNOWN, OUTCOME_FAILED}
-)
+VALID_OUTCOMES = frozenset({OUTCOME_NOT_STARTED, OUTCOME_UNKNOWN, OUTCOME_FAILED})
 
 
 def debug_errors_enabled() -> bool:
@@ -107,47 +106,72 @@ def classify(exc: BaseException) -> ErrorInfo:
 
     if isinstance(exc, CapabilityNotDeclaredError):
         return _info(
-            "capability_not_declared", False, OUTCOME_NOT_STARTED,
-            f"Skill does not declare capability {exc.capability!r}", exc,
+            "capability_not_declared",
+            False,
+            OUTCOME_NOT_STARTED,
+            f"Skill does not declare capability {exc.capability!r}",
+            exc,
         )
     if isinstance(exc, ExecutionNotStartedError):
         return _info(
-            "execution_not_started", True, OUTCOME_NOT_STARTED,
-            "Execution did not start", exc,
+            "execution_not_started",
+            True,
+            OUTCOME_NOT_STARTED,
+            "Execution did not start",
+            exc,
         )
     if isinstance(exc, ConnectionRefusedError):
         return _info(
-            "connection_refused", True, OUTCOME_UNKNOWN,
-            "Connection refused; execution outcome is unknown", exc,
+            "connection_refused",
+            True,
+            OUTCOME_UNKNOWN,
+            "Connection refused; execution outcome is unknown",
+            exc,
         )
     if isinstance(exc, TimeoutError) or has("timeout", "timedout"):
         return _info(
-            "timeout", True, OUTCOME_UNKNOWN,
-            "Tool call timed out", exc,
+            "timeout",
+            True,
+            OUTCOME_UNKNOWN,
+            "Tool call timed out",
+            exc,
         )
     if isinstance(exc, ConnectionError) or has("connection"):
         return _info(
-            "connection", True, OUTCOME_UNKNOWN,
-            "Connection failed; execution outcome is unknown", exc,
+            "connection",
+            True,
+            OUTCOME_UNKNOWN,
+            "Connection failed; execution outcome is unknown",
+            exc,
         )
     if has("ratelimit", "throttl", "toomanyrequests"):
         return _info(
-            "throttled", True, OUTCOME_UNKNOWN,
-            "Request throttled; execution outcome is unknown", exc,
+            "throttled",
+            True,
+            OUTCOME_UNKNOWN,
+            "Request throttled; execution outcome is unknown",
+            exc,
         )
-    if isinstance(exc, PermissionError) or has(
-        "auth", "permission", "forbidden"
-    ):
+    if isinstance(exc, PermissionError) or has("auth", "permission", "forbidden"):
         return _info(
-            "auth", False, OUTCOME_UNKNOWN,
-            "Authorization failed; execution outcome is unknown", exc,
+            "auth",
+            False,
+            OUTCOME_UNKNOWN,
+            "Authorization failed; execution outcome is unknown",
+            exc,
         )
     if isinstance(exc, (ValueError, TypeError, KeyError)) or has("validation"):
         return _info(
-            "invalid_input", False, OUTCOME_UNKNOWN,
-            "Tool rejected its input; execution outcome is unknown", exc,
+            "invalid_input",
+            False,
+            OUTCOME_UNKNOWN,
+            "Tool rejected its input; execution outcome is unknown",
+            exc,
         )
     return _info(
-        "tool_error", False, OUTCOME_UNKNOWN,
-        "Tool failed; execution outcome is unknown", exc,
+        "tool_error",
+        False,
+        OUTCOME_UNKNOWN,
+        "Tool failed; execution outcome is unknown",
+        exc,
     )

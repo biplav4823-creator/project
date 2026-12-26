@@ -5,6 +5,7 @@ artifacts, tool output, exceptions, stdout/stderr).
 
 Fail-closed: if redaction itself raises, redact() returns "[REDACTION_ERROR]".
 """
+
 from __future__ import annotations
 
 import base64
@@ -12,7 +13,7 @@ import math
 import re
 import urllib.parse
 from collections import Counter
-from typing import Any, Optional
+from typing import Any
 
 REDACTION_PLACEHOLDER = "[REDACTED]"
 REDACTION_ERROR = "[REDACTION_ERROR]"
@@ -25,14 +26,18 @@ REDACTION_ERROR = "[REDACTION_ERROR]"
 _SK_RE = re.compile(r"(?<![A-Za-z0-9_-])sk-(?:proj-|ant-)?[A-Za-z0-9_-]{8,256}")
 
 # 2. Bearer / Basic auth tokens (>= 8 chars)
-_AUTH_HEADER_RE = re.compile(r"\b(?:bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,512}", re.IGNORECASE)
+_AUTH_HEADER_RE = re.compile(
+    r"\b(?:bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,512}", re.IGNORECASE
+)
 
 # 3. Cloud / VCS / SaaS tokens
 _AWS_KEY_ID_RE = re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")
 _AWS_SECRET_KV_RE = re.compile(
     r"(?i)\b(?:aws_secret_access_key|aws_secret_key|aws_secret|secretaccesskey)\s*[:=]\s*['\"]?[A-Za-z0-9/+=]{20,64}['\"]?"
 )
-_AWS_SECRET_40_RE = re.compile(r"(?<![A-Za-z0-9/+=])[A-Za-z0-9/+=]{40}(?![A-Za-z0-9/+=])")
+_AWS_SECRET_40_RE = re.compile(
+    r"(?<![A-Za-z0-9/+=])[A-Za-z0-9/+=]{40}(?![A-Za-z0-9/+=])"
+)
 _GITHUB_RE = re.compile(
     r"(?<![A-Za-z0-9_])(?:(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,255}|github_pat_[A-Za-z0-9_]{20,255})"
 )
@@ -70,12 +75,18 @@ _NEWLINE_SPLIT_SK_RE = re.compile(
 
 # 9. Encoded secret candidates (URL-encoded or Base64)
 _URL_ENC_CAND_RE = re.compile(r"(?:[A-Za-z0-9_.-]|%[0-9A-Fa-f]{2}){14,512}")
-_B64_CAND_RE = re.compile(r"(?<![A-Za-z0-9+/=])[A-Za-z0-9+/]{16,512}={0,2}(?![A-Za-z0-9+/=])")
+_B64_CAND_RE = re.compile(
+    r"(?<![A-Za-z0-9+/=])[A-Za-z0-9+/]{16,512}={0,2}(?![A-Za-z0-9+/=])"
+)
 
 # 10. High-entropy bare token heuristic
-_HIGH_ENTROPY_CAND_RE = re.compile(r"(?<![A-Za-z0-9_/+!@#$%^&*=-])[A-Za-z0-9_/+!@#$%^&*=-]{28,128}(?![A-Za-z0-9_/+!@#$%^&*=-])")
+_HIGH_ENTROPY_CAND_RE = re.compile(
+    r"(?<![A-Za-z0-9_/+!@#$%^&*=-])[A-Za-z0-9_/+!@#$%^&*=-]{28,128}(?![A-Za-z0-9_/+!@#$%^&*=-])"
+)
 _HEX_40_64_RE = re.compile(r"^[0-9a-fA-F]{40}$|^[0-9a-fA-F]{64}$")
-_UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+_UUID_RE = re.compile(
+    r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+)
 _SNAKE_RE = re.compile(r"^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$")
 
 # Dict-key sensitivity check (used by trace / structured payload redaction)
@@ -135,7 +146,7 @@ def _redact_base64(match: re.Match[str]) -> str:
         return raw
     try:
         decoded = base64.b64decode(raw, validate=True).decode("utf-8", errors="strict")
-    except Exception:
+    except ValueError:
         return raw
     if _looks_like_secret_core(decoded):
         return REDACTION_PLACEHOLDER
@@ -151,11 +162,13 @@ def _redact_high_entropy(match: re.Match[str]) -> str:
     # Skip obvious POSIX/Windows path segments
     if "/" in tok and tok.count("/") >= 2 and "=" not in tok:
         return tok
-    if tok.startswith("http") or tok.startswith("C:"):
+    if tok.startswith(("http", "C:")):
         return tok
     ent = _shannon_entropy(tok)
     classes = _char_classes(tok)
-    if (ent >= 3.8 and classes >= 3) or (len(tok) >= 32 and ent >= 4.0 and classes >= 2):
+    if (ent >= 3.8 and classes >= 3) or (
+        len(tok) >= 32 and ent >= 4.0 and classes >= 2
+    ):
         return REDACTION_PLACEHOLDER
     return tok
 
@@ -211,7 +224,7 @@ def redact(text: Any) -> str:
     try:
         raw = text if isinstance(text, str) else str(text)
         return _redact_impl(raw)
-    except Exception:
+    except Exception:  # noqa: BLE001 -- fail-closed redaction
         return REDACTION_ERROR
 
 
@@ -236,14 +249,14 @@ def redact_value(value: Any, _depth: int = 0, max_str: int = 500) -> Any:
         if value is None or isinstance(value, (bool, int, float)):
             return value
         return f"<{type(value).__name__}>"
-    except Exception:
+    except Exception:  # noqa: BLE001 -- fail-closed redaction
         return REDACTION_ERROR
 
 
 def safe_error_message(exc: BaseException, cap: int = 500) -> tuple[str, bool]:
     try:
         raw = f"{type(exc).__name__}: {exc}"
-    except Exception:
+    except Exception:  # noqa: BLE001 -- fail-closed redaction
         return REDACTION_ERROR, True
     redacted = redact(raw)
     return redacted[:cap], redacted != raw
@@ -252,15 +265,15 @@ def safe_error_message(exc: BaseException, cap: int = 500) -> tuple[str, bool]:
 def redact_error_payload(
     exc: BaseException,
     *,
-    provider: Optional[str] = None,
+    provider: str | None = None,
     retryable: bool = False,
-    correlation_id: Optional[str] = None,
+    correlation_id: str | None = None,
     cap: int = 500,
 ) -> dict[str, Any]:
     """Build a secret-safe structured error payload for events and tool errors."""
     try:
         msg = safe_error_message(exc, cap=cap)[0]
-    except Exception:
+    except Exception:  # noqa: BLE001 -- fail-closed redaction
         msg = REDACTION_ERROR
     return {
         "error_type": type(exc).__name__,

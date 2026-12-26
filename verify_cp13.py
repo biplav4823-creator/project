@@ -35,9 +35,7 @@ def main():
     )
 
     # 3. Granted permission allowed.
-    permitted = Guardrail(
-        allowed_permissions=["filesystem_write"]
-    )
+    permitted = Guardrail(allowed_permissions=["filesystem_write"])
     check(
         permitted.evaluate(protected).action == "allow",
         "granted permission was denied",
@@ -108,9 +106,7 @@ def main():
     )
 
     # 10. CP-11 dependency regression.
-    result = agent.run(
-        "calculate 25 + 15 and then multiply the result by 2"
-    )
+    result = agent.run("calculate 25 + 15 and then multiply the result by 2")
     check(
         "80" in str(result),
         "CP-11 dependency regression failed",

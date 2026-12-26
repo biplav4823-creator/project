@@ -1,17 +1,15 @@
-import urllib.request
+import ast
+import datetime
+import operator
+import os
+import subprocess
 import urllib.error
 import urllib.parse
-import json
-import datetime
+import urllib.request
 import webbrowser
-import subprocess
-import os
-import ast
-import operator
 
-import speech_recognition as sr
 import pyttsx3
-
+import speech_recognition as sr
 
 # ---------------- CONFIGURATION ----------------
 
@@ -38,16 +36,13 @@ def speak(text):
 
 recognizer = sr.Recognizer()
 
+
 def listen():
     try:
         with sr.Microphone() as source:
             print("\nListening...")
 
-            audio = recognizer.listen(
-                source,
-                timeout=10,
-                phrase_time_limit=None
-            )
+            audio = recognizer.listen(source, timeout=10, phrase_time_limit=None)
 
         print("Recognizing...")
 
@@ -69,7 +64,7 @@ def listen():
         print("JARVIS: Speech recognition service is unavailable.")
         return ""
 
-    except Exception as e:
+    except (OSError, AttributeError, ValueError, ImportError) as e:
         print("Microphone error:", e)
         return ""
 
@@ -105,7 +100,6 @@ def safe_calculate(expression):
                 raise ValueError("Invalid number")
 
             if isinstance(node, ast.BinOp):
-
                 left = evaluate(node.left)
                 right = evaluate(node.right)
 
@@ -117,7 +111,6 @@ def safe_calculate(expression):
                 return operation(left, right)
 
             if isinstance(node, ast.UnaryOp):
-
                 value = evaluate(node.operand)
 
                 operation = operators.get(type(node.op))
@@ -131,18 +124,26 @@ def safe_calculate(expression):
 
         return evaluate(tree)
 
-    except Exception:
+    except (
+        SyntaxError,
+        ValueError,
+        TypeError,
+        ZeroDivisionError,
+        OverflowError,
+        RecursionError,
+        MemoryError,
+    ):
         return None
 
 
 # ---------------- OPEN APPLICATIONS ----------------
+
 
 def open_application(name):
 
     name = name.lower()
 
     try:
-
         if name == "notepad":
             subprocess.Popen("notepad.exe")
 
@@ -153,16 +154,14 @@ def open_application(name):
             subprocess.Popen("explorer.exe")
 
         elif name == "chrome":
-
             chrome_paths = [
                 r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-                r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe"
+                r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
             ]
 
             opened = False
 
             for path in chrome_paths:
-
                 if os.path.exists(path):
                     subprocess.Popen(path)
                     opened = True
@@ -182,8 +181,7 @@ def open_application(name):
 
         return True
 
-    except Exception as e:
-
+    except (OSError, ValueError) as e:
         print("Could not open application:", e)
 
         return False
@@ -191,163 +189,102 @@ def open_application(name):
 
 # ---------------- COMMAND HANDLER ----------------
 
+
 def handle_command(command):
 
     command = command.lower().strip()
 
     # Exit
-    if command in [
-        "exit",
-        "quit",
-        "bye",
-        "goodbye",
-        "shutdown",
-        "shut down"
-    ]:
-
+    if command in ["exit", "quit", "bye", "goodbye", "shutdown", "shut down"]:
         speak("Goodbye. JARVIS shutting down.")
 
         return False
 
-
     # Time
     if "time" in command:
+        current_time = datetime.datetime.now().strftime("%I:%M %p")
 
-        current_time = datetime.datetime.now().strftime(
-            "%I:%M %p"
-        )
-
-        speak(
-            "The current time is " +
-            current_time
-        )
+        speak("The current time is " + current_time)
 
         return True
-
 
     # Date
     if "date" in command or "today" in command:
+        current_date = datetime.datetime.now().strftime("%A, %B %d, %Y")
 
-        current_date = datetime.datetime.now().strftime(
-            "%A, %B %d, %Y"
-        )
-
-        speak(
-            "Today is " +
-            current_date
-        )
+        speak("Today is " + current_date)
 
         return True
 
-
     # YouTube
     if "youtube" in command:
-
-        webbrowser.open(
-            "https://www.youtube.com"
-        )
+        webbrowser.open("https://www.youtube.com")
 
         speak("Opening YouTube.")
 
         return True
 
-
     # Google
     if command == "google":
-
-        webbrowser.open(
-            "https://www.google.com"
-        )
+        webbrowser.open("https://www.google.com")
 
         speak("Opening Google.")
 
         return True
 
-
     # GitHub
     if "github" in command:
-
-        webbrowser.open(
-            "https://github.com"
-        )
+        webbrowser.open("https://github.com")
 
         speak("Opening GitHub.")
 
         return True
 
-
     # WhatsApp
     if "whatsapp" in command:
-
-        webbrowser.open(
-            "https://web.whatsapp.com"
-        )
+        webbrowser.open("https://web.whatsapp.com")
 
         speak("Opening WhatsApp Web.")
 
         return True
 
-
     # Gmail
     if "gmail" in command or "email" in command:
-
-        webbrowser.open(
-            "https://mail.google.com"
-        )
+        webbrowser.open("https://mail.google.com")
 
         speak("Opening Gmail.")
 
         return True
 
-
     # Search Google
     if command.startswith("search "):
-
         query = command[7:].strip()
 
-        url = (
-            "https://www.google.com/search?q="
-            + urllib.parse.quote(query)
-        )
+        url = "https://www.google.com/search?q=" + urllib.parse.quote(query)
 
         webbrowser.open(url)
 
-        speak(
-            "Searching Google for " +
-            query
-        )
+        speak("Searching Google for " + query)
 
         return True
-
 
     # Search YouTube
     if command.startswith("play "):
-
         query = command[5:].strip()
 
-        url = (
-            "https://www.youtube.com/results?search_query="
-            + urllib.parse.quote(query)
+        url = "https://www.youtube.com/results?search_query=" + urllib.parse.quote(
+            query
         )
 
         webbrowser.open(url)
 
-        speak(
-            "Searching YouTube for " +
-            query
-        )
+        speak("Searching YouTube for " + query)
 
         return True
 
-
     # Website
     if command.startswith("open website "):
-
-        website = command.replace(
-            "open website ",
-            "",
-            1
-        ).strip()
+        website = command.replace("open website ", "", 1).strip()
 
         if not website.startswith("http"):
             website = "https://" + website
@@ -358,33 +295,19 @@ def handle_command(command):
 
         return True
 
-
     # Calculator
     if command.startswith("calculate "):
-
-        expression = command.replace(
-            "calculate ",
-            "",
-            1
-        )
+        expression = command.replace("calculate ", "", 1)
 
         result = safe_calculate(expression)
 
         if result is None:
-
-            speak(
-                "I could not calculate that."
-            )
+            speak("I could not calculate that.")
 
         else:
-
-            speak(
-                "The answer is " +
-                str(result)
-            )
+            speak("The answer is " + str(result))
 
         return True
-
 
     # Applications
     apps = [
@@ -394,39 +317,31 @@ def handle_command(command):
         "chrome",
         "vscode",
         "visual studio code",
-        "jarvis folder"
+        "jarvis folder",
     ]
 
     for app in apps:
-
         if command == "open " + app:
-
             if open_application(app):
-
-                speak(
-                    "Opening " +
-                    app
-                )
+                speak("Opening " + app)
 
             else:
-
-                speak(
-                    "I could not open " +
-                    app
-                )
+                speak("I could not open " + app)
 
             return True
-
 
     return None
 
 
 # ---------------- OLLAMA AI ----------------
 
+
 def ask_ollama(user_message):
     from core.llm import (
-        ask_messages, list_omniroute_models,
-        get_active_model, set_active_model
+        ask_messages,
+        get_active_model,
+        list_omniroute_models,
+        set_active_model,
     )
 
     command = user_message.strip()
@@ -438,21 +353,23 @@ def ask_ollama(user_message):
     if lower in ("/models", "list models", "show models"):
         try:
             models = list_omniroute_models()
-            return "Available models:\n" + "\n".join(models[:80]) + (
-                f"\n...and {len(models) - 80} more." if len(models) > 80 else ""
+            return (
+                "Available models:\n"
+                + "\n".join(models[:80])
+                + (f"\n...and {len(models) - 80} more." if len(models) > 80 else "")
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 -- jarvis UI conversion
             return f"Could not load OmniRoute models: {type(exc).__name__}: {exc}"
 
     model_prefixes = ("/model ", "use model ")
     for prefix in model_prefixes:
         if lower.startswith(prefix):
-            model_id = command[len(prefix):].strip()
+            model_id = command[len(prefix) :].strip()
             try:
                 if set_active_model(model_id):
                     return f"Model changed to {model_id}"
                 return "Model ID not found in the OmniRoute catalog."
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 -- jarvis UI conversion
                 return f"Could not change model: {type(exc).__name__}: {exc}"
 
     conversation.append({"role": "user", "content": user_message})
@@ -484,14 +401,13 @@ IMPORTANT RULES:
         answer = ask_messages(messages, ollama_url=OLLAMA_URL, ollama_model=MODEL)
         conversation.append({"role": "assistant", "content": answer})
         return answer
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 -- jarvis UI conversion
         print("AI provider error:", type(exc).__name__, str(exc))
         return "I could not get a response from OmniRoute or Ollama. Check the provider connection and API key."
 
 
-
-
 # ---------------- MAIN PROGRAM ----------------
+
 
 def main():
 
@@ -499,72 +415,41 @@ def main():
 
     print("=" * 55)
 
-    print(
-        "                 JARVIS AI ASSISTANT"
-    )
+    print("                 JARVIS AI ASSISTANT")
 
     print("=" * 55)
 
-    print(
-        "Model:",
-        MODEL
-    )
+    print("Model:", MODEL)
 
-    print(
-        "Voice: Enabled"
-    )
+    print("Voice: Enabled")
 
-    print(
-        "Status: Online"
-    )
+    print("Status: Online")
 
-    print(
-        "Say 'exit' to shut down."
-    )
+    print("Say 'exit' to shut down.")
 
     print("=" * 55)
 
-
-    speak(
-        "JARVIS is online. How may I assist you?"
-    )
-
+    speak("JARVIS is online. How may I assist you?")
 
     while True:
-
         command = listen()
-
 
         if not command:
             continue
 
-
-        result = handle_command(
-            command
-        )
-
+        result = handle_command(command)
 
         if result is False:
             break
 
-
         if result is True:
             continue
 
+        speak("Let me think.")
 
-        speak(
-            "Let me think."
-        )
+        answer = ask_ollama(command)
 
-
-        answer = ask_ollama(
-            command
-        )
-
-
-        speak(
-            answer
-        )
+        speak(answer)
 
 
 if __name__ == "__main__":

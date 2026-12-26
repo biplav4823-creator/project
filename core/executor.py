@@ -1,10 +1,9 @@
 from core.errors import (
-    ErrorInfo,
     OUTCOME_NOT_STARTED,
     OUTCOME_UNKNOWN,
+    ErrorInfo,
     ToolFailure,
 )
-from core.tool_runtime import ToolRuntime
 
 
 class Executor:

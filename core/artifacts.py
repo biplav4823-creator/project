@@ -1,14 +1,18 @@
 """CP-56: content-addressed artifact store with provenance and integrity checks."""
+
 from __future__ import annotations
 
+import builtins
 import hashlib
 import json
 import os
 import pathlib
 import re
 import tempfile
-from datetime import datetime, timezone
-from typing import Any, Dict, Iterable, List, Optional
+from collections.abc import Iterable
+from datetime import UTC, datetime
+from typing import Any
+
 from core.redact import redact_value
 
 ID_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -66,7 +70,7 @@ class ArtifactStore:
         self,
         data: bytes,
         kind: str,
-        producer: Optional[Dict[str, Any]] = None,
+        producer: dict[str, Any] | None = None,
         parents: Iterable[str] = (),
     ) -> str:
         if not isinstance(data, (bytes, bytearray)):
@@ -84,7 +88,7 @@ class ArtifactStore:
             self._atomic_write(self._blob(aid), bytes(data))
         entry = {
             "producer": redact_value(producer or {}),
-            "created_at": datetime.now(timezone.utc).isoformat(),
+            "created_at": datetime.now(UTC).isoformat(),
         }
         meta_path = self._meta(aid)
         if os.path.exists(meta_path):
@@ -92,19 +96,24 @@ class ArtifactStore:
             meta["produced_by"].append(entry)
             meta["parents"] = sorted(set(meta["parents"]) | set(parent_ids))
         else:
-            meta = {"id": aid, "kind": kind, "size": len(data),
-                    "parents": parent_ids, "produced_by": [entry]}
+            meta = {
+                "id": aid,
+                "kind": kind,
+                "size": len(data),
+                "parents": parent_ids,
+                "produced_by": [entry],
+            }
         self._atomic_write(meta_path, json.dumps(meta, sort_keys=True).encode("utf-8"))
         return aid
 
-    def _read_meta(self, aid: str) -> Dict[str, Any]:
+    def _read_meta(self, aid: str) -> dict[str, Any]:
         try:
             with open(self._meta(aid), "r", encoding="utf-8") as handle:
                 return json.load(handle)
         except FileNotFoundError:
             raise ArtifactError("unknown artifact") from None
 
-    def info(self, aid: str) -> Dict[str, Any]:
+    def info(self, aid: str) -> dict[str, Any]:
         return self._read_meta(self._check_id(aid))
 
     def get(self, aid: str) -> bytes:
@@ -123,9 +132,9 @@ class ArtifactStore:
         except (ArtifactError, OSError):
             return False
 
-    def lineage(self, aid: str) -> List[str]:
+    def lineage(self, aid: str) -> builtins.list[str]:
         """All ancestors (transitive), nearest first, without duplicates."""
-        seen: List[str] = []
+        seen: list[str] = []
         queue = list(self.info(aid)["parents"])
         while queue:
             current = queue.pop(0)
@@ -135,9 +144,12 @@ class ArtifactStore:
             queue.extend(self.info(current)["parents"])
         return seen
 
-    def list(self, kind: Optional[str] = None) -> List[str]:
-        ids = sorted(f[:-5] for f in os.listdir(os.path.join(self._root, "meta"))
-                     if f.endswith(".json"))
+    def list(self, kind: str | None = None) -> builtins.list[str]:
+        ids = sorted(
+            f[:-5]
+            for f in os.listdir(os.path.join(self._root, "meta"))
+            if f.endswith(".json")
+        )
         if kind is None:
             return ids
         return [i for i in ids if self._read_meta(i)["kind"] == kind]

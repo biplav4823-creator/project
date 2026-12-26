@@ -1,4 +1,5 @@
 """CP-58: static skill scanner."""
+
 import os
 import tempfile
 import unittest
@@ -17,15 +18,20 @@ class ScannerTests(unittest.TestCase):
         self.assertEqual(verdict(findings), "pass")
 
     def test_critical_calls_block(self):
-        for src, rule in (("eval('1')", "call_eval"), ("exec('x')", "call_exec"),
-                          ("__import__('os')", "call___import__")):
+        for src, rule in (
+            ("eval('1')", "call_eval"),
+            ("exec('x')", "call_exec"),
+            ("__import__('os')", "call___import__"),
+        ):
             self.assertIn(rule, rules(src))
             self.assertEqual(verdict(scan_source(src)), "block")
 
     def test_process_and_os_calls_block(self):
         self.assertIn("import_subprocess", rules("import subprocess"))
         self.assertIn("os_system", rules("import os\nos.system('ls')"))
-        self.assertIn("subprocess_run", rules("import subprocess\nsubprocess.run(['x'])"))
+        self.assertIn(
+            "subprocess_run", rules("import subprocess\nsubprocess.run(['x'])")
+        )
         self.assertIn("shutil_rmtree", rules("import shutil\nshutil.rmtree('x')"))
 
     def test_network_and_writes_need_review(self):

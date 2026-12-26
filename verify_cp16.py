@@ -7,7 +7,7 @@ def check(name, fn):
         fn()
         print(f"[PASS] {name}")
         return True
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 -- generic check-harness records-and-continues
         print(f"[FAIL] {name}: {exc}")
         return False
 

@@ -56,17 +56,13 @@ class SkillPolicyTests(unittest.TestCase):
 
     def test_run_python_is_high_risk(self):
         self.assertEqual(
-            build_effective_contract(
-                capability(name="run_python"), make_skill()
-            ).risk,
+            build_effective_contract(capability(name="run_python"), make_skill()).risk,
             "high",
         )
 
     def test_critical_risk_is_preserved(self):
         self.assertEqual(
-            build_effective_contract(
-                capability(risk="critical"), make_skill()
-            ).risk,
+            build_effective_contract(capability(risk="critical"), make_skill()).risk,
             "critical",
         )
 
@@ -85,9 +81,7 @@ class SkillPolicyTests(unittest.TestCase):
 
     def test_unknown_skill_risk_fails_closed(self):
         with self.assertRaises(ValueError):
-            build_effective_contract(
-                capability(), make_skill(risk="unknown")
-            )
+            build_effective_contract(capability(), make_skill(risk="unknown"))
 
     def test_empty_skill_permissions_preserve_capability_permissions(self):
         result = build_effective_contract(
@@ -100,9 +94,7 @@ class SkillPolicyTests(unittest.TestCase):
         result = build_effective_contract(
             original, make_skill(permissions=["network_access"])
         )
-        self.assertEqual(
-            result.permissions, ["filesystem_read", "network_access"]
-        )
+        self.assertEqual(result.permissions, ["filesystem_read", "network_access"])
         self.assertEqual(original.permissions, ["filesystem_read"])
 
     def test_original_capability_is_unchanged(self):
@@ -118,7 +110,8 @@ class SkillPolicyTests(unittest.TestCase):
 class RealSkillContractTests(unittest.TestCase):
     def test_skill_manager_registers_and_resolves_real_skill(self):
         registry = type(
-            "Registry", (),
+            "Registry",
+            (),
             {"has": lambda self, name: name == "demo"},
         )()
         manager = SkillManager(registry)
@@ -127,9 +120,7 @@ class RealSkillContractTests(unittest.TestCase):
 
         self.assertTrue(manager.has("test-skill"))
         self.assertIs(manager.get("test-skill"), actual_skill)
-        self.assertEqual(
-            manager.get_capability_names("test-skill"), ("demo",)
-        )
+        self.assertEqual(manager.get_capability_names("test-skill"), ("demo",))
 
     def test_skill_manager_rejects_missing_capability(self):
         registry = type("Registry", (), {"has": lambda self, name: False})()
@@ -138,9 +129,7 @@ class RealSkillContractTests(unittest.TestCase):
             manager.register(make_skill(capabilities=("missing",)))
 
     def test_real_skill_policy_escalates_capability(self):
-        actual_skill = make_skill(
-            risk="high", permissions=["network_access"]
-        )
+        actual_skill = make_skill(risk="high", permissions=["network_access"])
         result = build_effective_contract(capability(), actual_skill)
         self.assertEqual(result.risk, "high")
         self.assertIn("network_access", result.permissions)
@@ -155,18 +144,12 @@ class GovernanceTests(unittest.TestCase):
             Guardrail().check(effective, {})
 
     def test_escalated_risk_reaches_interrupt_engine(self):
-        effective = build_effective_contract(
-            capability(), make_skill(risk="high")
-        )
-        result = InterruptEngine().pre_execution(
-            effective, step_id=1, arguments={}
-        )
+        effective = build_effective_contract(capability(), make_skill(risk="high"))
+        result = InterruptEngine().pre_execution(effective, step_id=1, arguments={})
         self.assertTrue(result.interrupts)
 
     def test_escalated_risk_requires_approval(self):
-        effective = build_effective_contract(
-            capability(), make_skill(risk="high")
-        )
+        effective = build_effective_contract(capability(), make_skill(risk="high"))
         decision = ApprovalGate().evaluate(
             effective, step_id=1, arguments={}, interrupts=[]
         )

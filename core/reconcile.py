@@ -16,12 +16,13 @@ Outcomes:
     failed       the operation ran and failed; resume will run the step again
     succeeded    the side effect DID happen; requires --result; resume reuses it
 """
+
 from __future__ import annotations
 
 import argparse
 import getpass
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from core.state_store import StateStore
 
@@ -43,7 +44,8 @@ def blocked_executions(state: dict) -> list[tuple[int, dict]]:
     executions = state.get("executions") or []
     completed = set(state.get("completed_steps") or [])
     incomplete = {
-        step.get("id") for step in (state.get("plan") or [])
+        step.get("id")
+        for step in (state.get("plan") or [])
         if step.get("id") not in completed
     }
     last_success: dict = {}
@@ -67,20 +69,22 @@ def list_blocked(store: StateStore) -> list[dict]:
             continue
         blocked = blocked_executions(state)
         if blocked:
-            rows.append({
-                "job_id": job["job_id"],
-                "status": state.get("status"),
-                "goal": state.get("goal"),
-                "blocked": [
-                    {
-                        "step_id": e.get("step_id"),
-                        "execution_id": e.get("execution_id"),
-                        "attempt": e.get("attempt"),
-                        "status": e.get("status"),
-                    }
-                    for _, e in blocked
-                ],
-            })
+            rows.append(
+                {
+                    "job_id": job["job_id"],
+                    "status": state.get("status"),
+                    "goal": state.get("goal"),
+                    "blocked": [
+                        {
+                            "step_id": e.get("step_id"),
+                            "execution_id": e.get("execution_id"),
+                            "attempt": e.get("attempt"),
+                            "status": e.get("status"),
+                        }
+                        for _, e in blocked
+                    ],
+                }
+            )
     return rows
 
 
@@ -124,14 +128,16 @@ def reconcile(
         )
 
     new_status = OUTCOMES[outcome]
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(UTC).isoformat()
     changes = []
     for _, execution in targets:
-        changes.append({
-            "execution_id": execution.get("execution_id"),
-            "from": execution.get("status"),
-            "to": new_status,
-        })
+        changes.append(
+            {
+                "execution_id": execution.get("execution_id"),
+                "from": execution.get("status"),
+                "to": new_status,
+            }
+        )
         execution["status"] = new_status
         execution["completed_at"] = now
         if outcome == "succeeded":
@@ -156,13 +162,15 @@ def reconcile(
 def _operator() -> str:
     try:
         return getpass.getuser()
-    except Exception:
+    except (OSError, KeyError, ImportError):
         return "unknown"
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python -m core.reconcile")
-    parser.add_argument("--db", help="State database path (default: application default).")
+    parser.add_argument(
+        "--db", help="State database path (default: application default)."
+    )
     sub = parser.add_subparsers(dest="command", required=True)
 
     sub.add_parser("list", help="List jobs blocked on uncertain executions.")
@@ -170,7 +178,9 @@ def main(argv=None) -> int:
     show = sub.add_parser("show", help="Show a job's executions and recent events.")
     show.add_argument("job_id")
 
-    resolve = sub.add_parser("resolve", help="Resolve uncertain executions of one step.")
+    resolve = sub.add_parser(
+        "resolve", help="Resolve uncertain executions of one step."
+    )
     resolve.add_argument("job_id")
     resolve.add_argument("--step", type=int, required=True)
     resolve.add_argument("--outcome", required=True, choices=sorted(OUTCOMES))
@@ -201,20 +211,29 @@ def main(argv=None) -> int:
             state = store.load(args.job_id)
             if state is None:
                 raise ReconciliationError(f"Unknown job: {args.job_id}")
-            print(f"job={args.job_id} status={state.get('status')} goal={state.get('goal')!r}")
+            print(
+                f"job={args.job_id} status={state.get('status')} goal={state.get('goal')!r}"
+            )
             for execution in state.get("executions") or []:
                 print(
                     f"  step={execution.get('step_id')} attempt={execution.get('attempt')} "
                     f"status={execution.get('status')} execution={execution.get('execution_id')}"
                 )
             for event in store.get_events(args.job_id)[-10:]:
-                print(f"  event {event['event_id']}: {event['event_type']} step={event['step_id']}")
+                print(
+                    f"  event {event['event_id']}: {event['event_type']} step={event['step_id']}"
+                )
             return 0
 
         if args.command == "resolve":
             outcome = reconcile(
-                store, args.job_id, args.step, args.outcome, args.note,
-                result=args.result, operator=_operator(),
+                store,
+                args.job_id,
+                args.step,
+                args.outcome,
+                args.note,
+                result=args.result,
+                operator=_operator(),
             )
             for change in outcome["changes"]:
                 print(f"{change['execution_id']}: {change['from']} -> {change['to']}")

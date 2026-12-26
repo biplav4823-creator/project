@@ -1,6 +1,7 @@
-from .skill import Skill
-from core.skill_manifest import SkillRegistry, validate_manifest, ManifestError
+from core.skill_manifest import validate_manifest
 from core.skill_scanner import scan_tree, verdict
+
+from .skill import Skill
 
 
 class SkillManager:

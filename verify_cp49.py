@@ -1,10 +1,16 @@
 """CP-49: manifests, dependency/cycle validation, provenance, MCP allowlist."""
+
 import hashlib
 import unittest
 
 from core.skill_manifest import (
-    ManifestError, McpAllowlist, McpDenied, McpError, SkillRegistry,
-    find_cycle, validate_manifest,
+    ManifestError,
+    McpAllowlist,
+    McpDenied,
+    McpError,
+    SkillRegistry,
+    find_cycle,
+    validate_manifest,
 )
 
 PAYLOAD = b"skill-body"
@@ -13,9 +19,13 @@ SHA = hashlib.sha256(PAYLOAD).hexdigest()
 
 def manifest(name="alpha", deps=None, **over):
     m = {
-        "name": name, "version": "1.0.0", "description": "d",
-        "capabilities": [f"{name}_cap"], "permissions": ["read_files"],
-        "risk": "low", "dependencies": deps or [],
+        "name": name,
+        "version": "1.0.0",
+        "description": "d",
+        "capabilities": [f"{name}_cap"],
+        "permissions": ["read_files"],
+        "risk": "low",
+        "dependencies": deps or [],
         "provenance": {"source": "local", "author": "me", "sha256": SHA},
     }
     m.update(over)
@@ -97,7 +107,9 @@ class McpTests(unittest.TestCase):
         self.mcp.allow("docs", "boom")
 
     def test_allowlisted_call_succeeds(self):
-        self.assertEqual(self.mcp.invoke("docs", "search", {"query": "x"}), {"ok": True})
+        self.assertEqual(
+            self.mcp.invoke("docs", "search", {"query": "x"}), {"ok": True}
+        )
 
     def test_unlisted_tool_and_server_are_denied_without_transport_call(self):
         with self.assertRaises(McpDenied):

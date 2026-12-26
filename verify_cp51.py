@@ -1,4 +1,5 @@
 """CP-51: governed LLM capability selection. Offline; LLM is faked."""
+
 import unittest
 from types import SimpleNamespace
 
@@ -9,8 +10,12 @@ class FakeCaps:
     def __init__(self):
         self._c = {
             "add": SimpleNamespace(name="add", description="add numbers", risk="low"),
-            "percent": SimpleNamespace(name="percent", description="percent of", risk="low"),
-            "wipe": SimpleNamespace(name="wipe", description="delete data", risk="high"),
+            "percent": SimpleNamespace(
+                name="percent", description="percent of", risk="low"
+            ),
+            "wipe": SimpleNamespace(
+                name="wipe", description="delete data", risk="high"
+            ),
         }
 
     def list(self):
@@ -27,11 +32,21 @@ class FakeBase:
 
     def plan(self, user_input):
         cap = self._candidates[0] if self._candidates else None
-        return {"goal": user_input, "steps": [{
-            "id": 1, "description": user_input, "status": "pending",
-            "depends_on": [], "capability": cap, "skill": None,
-            "candidates": list(self._candidates), "result": None,
-        }]}
+        return {
+            "goal": user_input,
+            "steps": [
+                {
+                    "id": 1,
+                    "description": user_input,
+                    "status": "pending",
+                    "depends_on": [],
+                    "capability": cap,
+                    "skill": None,
+                    "candidates": list(self._candidates),
+                    "result": None,
+                }
+            ],
+        }
 
     def _skill_for(self, capability):
         return f"skill_{capability}" if capability else None
@@ -77,7 +92,13 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(p.plan("x")["steps"][0]["capability"], "percent")
 
     def test_invented_or_malformed_reply_is_ignored(self):
-        for reply in ('{"capability": "ghost"}', "no json", "", '{"capability": 5}', None):
+        for reply in (
+            '{"capability": "ghost"}',
+            "no json",
+            "",
+            '{"capability": 5}',
+            None,
+        ):
             p = planner(["add", "percent"], Asker(reply))
             self.assertEqual(p.plan("x")["steps"][0]["capability"], "add", reply)
             self.assertEqual(p.decisions[0]["outcome"], "invalid_reply")
@@ -115,13 +136,14 @@ class SelectionTests(unittest.TestCase):
         p = planner(["add"], Asker("x"))
         self.assertEqual(p._skill_for("add"), "skill_add")
         with self.assertRaises(AttributeError):
-            p.no_such_attribute
+            _ = p.no_such_attribute
 
 
 class RealAgentWiringTests(unittest.TestCase):
     def test_agent_uses_llm_planner_and_keeps_default_behaviour(self):
         import tempfile
         from pathlib import Path
+
         from core.agent import Agent
         from core.state_store import StateStore
 
@@ -134,7 +156,9 @@ class RealAgentWiringTests(unittest.TestCase):
             def calculate(expression: str) -> str:
                 return "5"
 
-            agent.register_tool("calculate", "Evaluate arithmetic", calculate, risk="low")
+            agent.register_tool(
+                "calculate", "Evaluate arithmetic", calculate, risk="low"
+            )
             state = agent.run("calculate 2 + 3")
             self.assertEqual(state.status, "completed")
 

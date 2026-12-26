@@ -1,4 +1,5 @@
 """CP-50: bounded delegation. Pure and offline."""
+
 import unittest
 
 from core.delegation import Budget, DelegationError, Delegator, compare
@@ -7,8 +8,12 @@ OK = lambda out: True
 
 
 def root(**over):
-    base = dict(max_depth=2, max_fanout=2, max_calls=10,
-                permissions=frozenset({"read", "write"}))
+    base = {
+        "max_depth": 2,
+        "max_fanout": 2,
+        "max_calls": 10,
+        "permissions": frozenset({"read", "write"}),
+    }
     base.update(over)
     return Delegator(Budget(**base))
 
@@ -40,8 +45,13 @@ class DelegationTests(unittest.TestCase):
 
     def test_depth_limit(self):
         def nest(child):
-            return child.delegate("g", lambda c: c.delegate(
-                "gg", lambda x: {}, {"read"}, {}, OK), {"read"}, {}, OK)
+            return child.delegate(
+                "g",
+                lambda c: c.delegate("gg", lambda x: {}, {"read"}, {}, OK),
+                {"read"},
+                {},
+                OK,
+            )
 
         self.assertEqual(
             self.code(lambda: root(max_depth=2).delegate("p", nest, {"read"}, {}, OK)),
@@ -74,14 +84,19 @@ class DelegationTests(unittest.TestCase):
     def test_typed_output_validation(self):
         d = lambda out: root().delegate("s", lambda c: out, {"read"}, {"n": int}, OK)
         self.assertEqual(self.code(lambda: d("text")), "output_not_object")
-        self.assertEqual(self.code(lambda: d({"n": 1, "x": 2})), "output_fields_mismatch")
+        self.assertEqual(
+            self.code(lambda: d({"n": 1, "x": 2})), "output_fields_mismatch"
+        )
         self.assertEqual(self.code(lambda: d({"n": "1"})), "output_type_mismatch")
         self.assertEqual(self.code(lambda: d({"n": True})), "output_type_mismatch")
 
     def test_parent_verification_is_mandatory(self):
         self.assertEqual(
-            self.code(lambda: root().delegate(
-                "s", lambda c: {"n": 1}, {"read"}, {"n": int}, lambda o: o["n"] == 2)),
+            self.code(
+                lambda: root().delegate(
+                    "s", lambda c: {"n": 1}, {"read"}, {"n": int}, lambda o: o["n"] == 2
+                )
+            ),
             "parent_verification_failed",
         )
         self.assertEqual(

@@ -1,18 +1,14 @@
 """G2a P0 tests: error redaction, atomic state+events, leases/fencing, idempotency-key forwarding."""
-import inspect
+
 import json
 import os
-import sqlite3
 import tempfile
 import unittest
 
 from core.agent import Agent
-from core.executor import Executor
-from core.orchestrator import Orchestrator
 from core.state_store import StateStore
 from core.tool import Tool, ToolSpec
 from core.tool_runtime import ToolRuntime
-
 
 CANARY_SECRET = "sk-CANARYSECRET9876543210"
 
@@ -28,7 +24,9 @@ class FailingValidatorTests(unittest.TestCase):
             def calculate(expression: str) -> str:
                 return "5"
 
-            agent.register_tool("calculate", "Evaluate arithmetic", calculate, risk="low")
+            agent.register_tool(
+                "calculate", "Evaluate arithmetic", calculate, risk="low"
+            )
 
             class LeakyVerifier:
                 def verify(self, result):
@@ -38,8 +36,12 @@ class FailingValidatorTests(unittest.TestCase):
             state = agent.run("calculate 2 + 3")
             self.assertEqual(state.status, "failed")
 
-            events_dump = json.dumps(agent.get_execution_history(state.job_id), default=str)
-            state_dump = json.dumps(agent.orchestrator.state_store.load(state.job_id), default=str)
+            events_dump = json.dumps(
+                agent.get_execution_history(state.job_id), default=str
+            )
+            state_dump = json.dumps(
+                agent.orchestrator.state_store.load(state.job_id), default=str
+            )
             self.assertNotIn(CANARY_SECRET, events_dump)
             self.assertNotIn(CANARY_SECRET, state_dump)
 
@@ -57,7 +59,7 @@ class AtomicStateAndLeaseTests(unittest.TestCase):
             self.assertEqual(mode.lower(), "wal")
 
             # Bad event payload (non-dict or missing event_type) must roll back state save too
-            with self.assertRaises(Exception):
+            with self.assertRaises(ValueError):
                 store.save_with_events(
                     "job-atomic-1",
                     {"job_id": "job-atomic-1", "status": "running"},
@@ -115,11 +117,25 @@ class IdempotencyForwardingTests(unittest.TestCase):
             def calculate(expression: str) -> str:
                 return "5"
 
-            agent.register_tool("calculate", "Evaluate arithmetic", calculate, risk="low", idempotent=True)
+            agent.register_tool(
+                "calculate",
+                "Evaluate arithmetic",
+                calculate,
+                risk="low",
+                idempotent=True,
+            )
             # Replace runtime's registry lookup with our Tool that accepts idempotency_key
             tool_obj = IdempotentTool()
             agent.orchestrator.tool_runtime = ToolRuntime(
-                type("Reg", (), {"has": lambda self, n: n == "calculate", "get_tool": lambda self, n: tool_obj, "get": lambda self, n: tool_obj})()
+                type(
+                    "Reg",
+                    (),
+                    {
+                        "has": lambda self, n: n == "calculate",
+                        "get_tool": lambda self, n: tool_obj,
+                        "get": lambda self, n: tool_obj,
+                    },
+                )()
             )
             agent.orchestrator.executor.runtime = agent.orchestrator.tool_runtime
 
@@ -139,7 +155,9 @@ class IdempotencyForwardingTests(unittest.TestCase):
                 calls["n"] += 1
                 return "5"
 
-            agent.register_tool("calculate", "Evaluate arithmetic", calculate, risk="low")
+            agent.register_tool(
+                "calculate", "Evaluate arithmetic", calculate, risk="low"
+            )
             state = agent.run("calculate 2 + 3")
             self.assertEqual(state.status, "completed")
             # Simulate incomplete step with existing SUCCEEDED execution and resume
@@ -150,7 +168,7 @@ class IdempotencyForwardingTests(unittest.TestCase):
             raw["plan"][0]["status"] = "failed"
             agent.orchestrator.state_store.save(state.job_id, raw)
 
-            resumed = agent.resume(state.job_id)
+            agent.resume(state.job_id)
             loaded = agent.orchestrator.state_store.load(state.job_id)
             # Should reuse without calling tool again and without leaving RUNNING records
             self.assertEqual(calls["n"], 1)

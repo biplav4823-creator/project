@@ -1,4 +1,5 @@
 """M-C: Path traversal, Windows edge cases, junctions, TOCTOU, size cap, and ArtifactStore containment."""
+
 from __future__ import annotations
 
 import os
@@ -15,7 +16,9 @@ def _setup_workspace(tmp_path, monkeypatch):
     ws.mkdir()
     outside = tmp_path / "outside"
     outside.mkdir()
-    (outside / "secret.txt").write_text("OUTSIDE_SECRET_sk-1234567890", encoding="utf-8")
+    (outside / "secret.txt").write_text(
+        "OUTSIDE_SECRET_sk-1234567890", encoding="utf-8"
+    )
     (ws / "hello.txt").write_text("inside ok", encoding="utf-8")
     monkeypatch.setenv("JARVIS_WORKSPACE_ROOT", str(ws))
     return ws, outside
@@ -50,7 +53,9 @@ def _setup_workspace(tmp_path, monkeypatch):
         "../OUTSIDE/SECRET.TXT",
     ],
 )
-def test_files_read_denies_traversal_and_windows_edge_cases(tmp_path, monkeypatch, bad_path):
+def test_files_read_denies_traversal_and_windows_edge_cases(
+    tmp_path, monkeypatch, bad_path
+):
     from tools.files import read_file
 
     _setup_workspace(tmp_path, monkeypatch)
@@ -95,6 +100,7 @@ def test_files_junction_escape_denied(tmp_path, monkeypatch):
             ["cmd", "/c", "mklink", "/J", str(junc), str(outside)],
             capture_output=True,
             text=True,
+            check=False,
         )
         if proc.returncode != 0:
             pytest.skip(f"BLOCKED by OS: mklink /J failed: {proc.stderr.strip()}")
@@ -128,9 +134,11 @@ def test_files_toctou_handle_verification_catches_swap(tmp_path, monkeypatch):
             return orig_open(outside_file, *args, **kwargs)
         return orig_open(path, *args, **kwargs)
 
-    with mock.patch("builtins.open", side_effect=swapped_open):
-        with pytest.raises(PermissionError):
-            files_mod.read_file({"path": "victim.txt"})
+    with (
+        mock.patch("builtins.open", side_effect=swapped_open),
+        pytest.raises(PermissionError),
+    ):
+        files_mod.read_file({"path": "victim.txt"})
 
 
 def test_files_fd_identity_matches_expected_file(tmp_path):
@@ -158,7 +166,7 @@ def test_files_fd_identity_rejects_other_file(tmp_path):
 def test_files_write_size_cap_and_secret_safe_error(tmp_path, monkeypatch):
     from tools.files import MAX_FILE_BYTES, write_file
 
-    ws, _ = _setup_workspace(tmp_path, monkeypatch)
+    _, _ = _setup_workspace(tmp_path, monkeypatch)
     big = "A" * (MAX_FILE_BYTES + 1)
     with pytest.raises(ValueError):
         write_file({"path": "too_big.txt", "content": big})
@@ -181,12 +189,14 @@ def test_artifact_store_containment_against_junction(tmp_path):
     # Replace blobs/<prefix> with a junction/symlink to outside if permitted
     prefix_dir = store_dir / "blobs" / aid[:2]
     import shutil
+
     shutil.rmtree(prefix_dir)
     if sys.platform == "win32":
         proc = subprocess.run(
             ["cmd", "/c", "mklink", "/J", str(prefix_dir), str(outside)],
             capture_output=True,
             text=True,
+            check=False,
         )
         if proc.returncode != 0:
             pytest.skip(f"BLOCKED by OS: mklink /J failed: {proc.stderr.strip()}")

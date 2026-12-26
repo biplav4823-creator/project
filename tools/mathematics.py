@@ -1,9 +1,9 @@
 import sympy as sp
 from sympy.parsing.sympy_parser import (
-    parse_expr,
-    standard_transformations,
     convert_xor,
     implicit_multiplication_application,
+    parse_expr,
+    standard_transformations,
 )
 
 TRANSFORMATIONS = standard_transformations + (
@@ -55,36 +55,30 @@ def calculate(expression):
 
 
 def derivative(expression, variable="x"):
-    return str(sp.simplify(
-        sp.diff(_parse(expression), sp.Symbol(variable))
-    ))
+    return str(sp.simplify(sp.diff(_parse(expression), sp.Symbol(variable))))
 
 
 def nth_derivative(expression, variable="x", order=1):
     if order < 1:
         raise ValueError("Order must be >= 1.")
 
-    return str(sp.simplify(
-        sp.diff(_parse(expression), sp.Symbol(variable), order)
-    ))
+    return str(sp.simplify(sp.diff(_parse(expression), sp.Symbol(variable), order)))
 
 
 def integral(expression, variable="x"):
-    return str(sp.integrate(
-        _parse(expression),
-        sp.Symbol(variable)
-    ))
+    return str(sp.integrate(_parse(expression), sp.Symbol(variable)))
 
 
 def definite_integral(expression, variable="x", lower=0, upper=1):
     x = sp.Symbol(variable)
 
-    return str(sp.simplify(
-        sp.integrate(
-            _parse(expression),
-            (x, _parse(str(lower)), _parse(str(upper)))
+    return str(
+        sp.simplify(
+            sp.integrate(
+                _parse(expression), (x, _parse(str(lower)), _parse(str(upper)))
+            )
         )
-    ))
+    )
 
 
 def limit(expression, variable="x", point=0, direction="+-"):
@@ -122,10 +116,7 @@ def solve_equation(expression, variable="x"):
     if "=" in expression:
         left, right = expression.split("=", 1)
 
-        equation = sp.Eq(
-            _parse(left),
-            _parse(right)
-        )
+        equation = sp.Eq(_parse(left), _parse(right))
     else:
         equation = _parse(expression)
 
@@ -141,25 +132,13 @@ def solve_system(equations, variables):
         if "=" in equation:
             left, right = equation.split("=", 1)
 
-            parsed.append(
-                sp.Eq(
-                    _parse(left),
-                    _parse(right)
-                )
-            )
+            parsed.append(sp.Eq(_parse(left), _parse(right)))
         else:
             parsed.append(_parse(equation))
 
-    result = sp.solve(
-        parsed,
-        symbols,
-        dict=True
-    )
+    result = sp.solve(parsed, symbols, dict=True)
 
-    return [
-        {str(k): str(v) for k, v in solution.items()}
-        for solution in result
-    ]
+    return [{str(k): str(v) for k, v in solution.items()} for solution in result]
 
 
 def factor(expression):

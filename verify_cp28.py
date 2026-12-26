@@ -33,7 +33,7 @@ def check(name, fn):
         fn()
         print(f"[PASS] {name}")
         RESULTS.append(True)
-    except Exception:
+    except Exception:  # noqa: BLE001 -- generic check-harness records-and-continues
         print(f"[FAIL] {name}")
         traceback.print_exc()
         RESULTS.append(False)

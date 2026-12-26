@@ -1,5 +1,4 @@
 import re
-from typing import Any
 
 
 def prompt_construct(instruction, context="", constraints=None):
@@ -23,7 +22,12 @@ def text_generate(prompt, max_length=512):
     max_length = int(max_length)
     if max_length < 1:
         raise ValueError("max_length must be positive.")
-    return {"text": prompt, "generated": False, "provider": "local-placeholder", "max_length": max_length}
+    return {
+        "text": prompt,
+        "generated": False,
+        "provider": "local-placeholder",
+        "max_length": max_length,
+    }
 
 
 def text_summarize(text, max_sentences=3):
@@ -45,9 +49,15 @@ def text_extract(text, fields):
     result = {}
     lower = text.lower()
     for field in fields:
-        match = re.search(rf"\b{re.escape(field)}\s*[:=-]\s*([^,;\n]+)", text, re.I)
+        match = re.search(
+            rf"\b{re.escape(field)}\s*[:=-]\s*([^,;\n]+)", text, re.IGNORECASE
+        )
         result[field] = match.group(1).strip() if match else None
-    return {"fields": result, "matched": sum(value is not None for value in result.values()), "text_lower": lower}
+    return {
+        "fields": result,
+        "matched": sum(value is not None for value in result.values()),
+        "text_lower": lower,
+    }
 
 
 def text_classify(text, labels):
@@ -58,7 +68,10 @@ def text_classify(text, labels):
     if not labels:
         raise ValueError("At least one label is required.")
     lower = text.lower()
-    scores = {label: sum(1 for token in label.lower().split() if token in lower) for label in labels}
+    scores = {
+        label: sum(1 for token in label.lower().split() if token in lower)
+        for label in labels
+    }
     best = max(labels, key=lambda label: scores[label])
     return {"label": best, "scores": scores}
 

@@ -1,9 +1,9 @@
 {
   "bandit": 34,
   "coverage_floor_percent": 62,
-  "format": 103,
-  "mypy": 1,
-  "ruff": 522,
+  "format": 0,
+  "mypy": 0,
+  "ruff": 0,
   "tool_versions": {
     "bandit": "1.9.4",
     "coverage": "7.18.0",

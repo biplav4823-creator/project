@@ -1,4 +1,5 @@
 """CP-47: evaluation harness. Offline; isolated temporary databases."""
+
 import json
 import unittest
 
@@ -43,8 +44,7 @@ def make_task(task_id, check, status="completed", max_calls=None, fn=None):
             check=check,
         )
 
-    return EvalTask(task_id, "goal", prepare, expect_status=status,
-                    max_calls=max_calls)
+    return EvalTask(task_id, "goal", prepare, expect_status=status, max_calls=max_calls)
 
 
 class HarnessLogicTests(unittest.TestCase):
@@ -81,8 +81,10 @@ class HarnessLogicTests(unittest.TestCase):
     def test_call_budget_is_enforced(self):
         def prepare():
             return Trial(
-                tools=[ToolSpec("a", "d", lambda x: "ok"),
-                       ToolSpec("b", "d", lambda x: "ok")],
+                tools=[
+                    ToolSpec("a", "d", lambda x: "ok"),
+                    ToolSpec("b", "d", lambda x: "ok"),
+                ],
                 check=lambda s, t: True,
             )
 

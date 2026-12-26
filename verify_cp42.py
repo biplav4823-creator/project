@@ -23,8 +23,12 @@ class Registry:
 
 class StubTool(Tool):
     def __init__(
-        self, name="stub", risk="low", permissions=(),
-        timeout_seconds=None, requires_approval=False
+        self,
+        name="stub",
+        risk="low",
+        permissions=(),
+        timeout_seconds=None,
+        requires_approval=False,
     ):
         self.spec = ToolSpec(
             name=name,
