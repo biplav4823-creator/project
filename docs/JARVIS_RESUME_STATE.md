@@ -20,7 +20,7 @@
 ## Known Limitations (do not overclaim)
 - Job Object is process control, not a filesystem/network/credential sandbox.
 - Crypto seal is env-gated and OFF by default; it protects payloads already redacted at the choke point (defense in depth, not a substitute).
-- OmniRoute live inference: UNVERIFIED (authentication_required on last probe). Ollama: local-live catalog verified; tiny live inference UNVERIFIED.
+- **Live provider verification (2026-12-26, local-live):** OmniRoute reachable at `127.0.0.1:20128`; live completion via `core.llm` returned `PONG` (provider attribution = omniroute). Ollama live completion on `llama3.2:3b` returned `OK` (attribution = ollama). `core.readiness_audit --live` with both services up: **PASS=35 FAIL=0 GAP=0 SKIP=1** (the single SKIP is the by-design no-model-call check for the default single-candidate flow; the model-call pipeline is proven by a labelled-mock check). Remaining honest limits: OmniRoute is a local proxy (no external SaaS inference proven); the pillow CVE-2026-137940 pip-audit ignore stays until an upstream fixed release exists (13.0.0 is latest, no fix published).
 - Voice stubs remain stubs by design (explicit `not implemented`).
 - Coverage floors unchanged (ubuntu 61 / windows 62); crypto module adds covered lines.
 
