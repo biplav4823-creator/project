@@ -1,0 +1,48 @@
+# JARVIS OS — Full Audit Report
+
+Base: main @ 4717835. New branch: audit/full-review (local only; no push/merge/tag).
+
+## Verification evidence (commands, outputs)
+- Recreated venv from requirements/all.txt + constraints.txt (Python 3.11.9); pip check clean.
+- pytest: 248 passed, 0 failed, 0 skipped; runtime ~67 s; total coverage 63%.
+- verify_pre_master.py: BASELINE PASSED (35 verifiers).
+- quality_gate.py: ruff 0/0, format 0/0, mypy 0/0, bandit 26/34 PASS.
+- check_text_encoding.py: clean.
+- pip-audit: 65 packages, 0 vulns.
+- Full suite after audit fixes: 265 passed, 0 failed (added tests for P1-P6, .env.example placeholders, jarvis.py env config).
+
+## PHASE 1 — Inventory (VERIFIED)
+- Entry points: jarvis.py (legacy voice UI, 456 ln), core/main.py (agentic REPL, 233 ln), core/agent.py (Agent core, 524 ln).
+- Data flows: user text/voice → handle_command/agent.run → planner/router → executor → tools; trust boundaries: provider HTTP (OMNIROUTE/Ollama), filesystem tools (files/python tools/system), secret handling (secret broker, redaction, crypto seal).
+- Dead/stubs: MCP transport stub (raises RuntimeError), McpAllowlist built but not wired; faculties/agentic_ops, data_science, gen_ai missing (only data_engineering present); verify_cp*.py scripts not wired into runtime.
+
+## PHASE 3 — Provider fixes (VERIFIED by new tests)
+- P1: probe_omniroute only attaches OMNIROUTE_API_KEY when the request origin matches configured OMNIROUTE_BASE_URL; requests use allow_redirects=False and stream=True; 3xx treated as non-followed (authentication_required). Tests added.
+- P2: _ask_omniroute rejects finish_reason length/max_tokens (RuntimeError truncated) — test added.
+- P3: ask_messages raises ValueError for unknown LLM_PROVIDER — test added.
+- P4: .env.example critical vars set empty; core/config.py ignores placeholder literals (change-me, example.com) for OLLAMA_URL, OLLAMA_MODEL, JARVIS_NAME, OMNIROUTE_BASE_URL, OMNIROUTE_MODEL, LLM_PROVIDER. Tests added.
+- P5: jarvis.py OLLAMA_URL/MODEL read from env with defaults http://localhost:11434/api/chat and qwen3.5:4b (matching core defaults). Tests added (static source assertions).
+- P6: response size cap enforced while streaming (_read_limited) in llm.py and llm_diagnostics.py; oversized streamed payloads raise before completion. Tests added.
+
+## PHASE 5 — Known issues (NOT fully fixed; documented, not tested)
+- Sealed errors: readable redacted error remains beside sealed_error_b64 (open item).
+- Unknown JARVIS_CRYPTO_SEAL_MODE still enables sealing (open item).
+- crypto_seal._scrub returns raw text if redaction fails (open item).
+- Private keys still decoded in crypto_seal_config (open item).
+- readiness_audit.py has no dedicated test (0% coverage) (open item).
+- Bandit baseline has slack (26 measured vs 34 baseline).
+- backups/ is tracked (informational).
+- "0x0x01" typo: not found in repo.
+- No LICENSE file (needs your decision).
+
+## Known limitations
+- Job Object is process control, not a filesystem/network/credential sandbox.
+- Crypto seal env-gated OFF by default (defense in depth, not a substitute).
+- OmniRoute is a local proxy (no external SaaS inference proven).
+- Live provider verification: OmniRoute reachable at 127.0.0.1:20128 (local proxy); Ollama llama3.2:3b OK.
+- pillow CVE-2026-137940 pip-audit ignore retained until upstream fix.
+- Voice stubs remain stubs by design.
+- Coverage floors unchanged (Ubuntu 61 / Windows 62).
+
+## Go/No-Go
+NOT READY for release: Phase 4 subsystems (every subsystem end-to-end), Phase 5 crypto/readiness_audit fixes, and push/merge of branch audit/full-review are outstanding. Local gates green at current HEAD.
