@@ -2,6 +2,7 @@ import base64
 import os
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
@@ -19,17 +20,44 @@ def load_env():
 
 load_env()
 
-OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
-OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen3.5:4b")
-JARVIS_NAME = os.getenv("JARVIS_NAME", "JARVIS")
+_PLACEHOLDER_VALUES = {
+    "change-me",
+    "example.com",
+    "example.org",
+    "example.net",
+    "example",
+    "test",
+}
+_EXAMPLE_HOSTS = {"example.com", "example.org", "example.net"}
+
+
+def _env_value(name, default):
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    value = raw.strip()
+    if not value or value in _PLACEHOLDER_VALUES:
+        return default
+    try:
+        host = urlsplit(value).hostname
+    except ValueError:
+        return default
+    if host is not None and host.lower() in _EXAMPLE_HOSTS:
+        return default
+    return value
+
+
+OLLAMA_URL = _env_value("OLLAMA_URL", "http://localhost:11434")
+OLLAMA_MODEL = _env_value("OLLAMA_MODEL", "qwen3.5:4b")
+JARVIS_NAME = _env_value("JARVIS_NAME", "JARVIS")
 
 DATA_DIR.mkdir(exist_ok=True)
 
-OMNIROUTE_BASE_URL = os.getenv(
+OMNIROUTE_BASE_URL = _env_value(
     "OMNIROUTE_BASE_URL", "http://127.0.0.1:20128/v1"
 ).rstrip("/")
-OMNIROUTE_MODEL = os.getenv("OMNIROUTE_MODEL", "auto/coding")
-LLM_PROVIDER = os.getenv("LLM_PROVIDER", "omniroute").lower()
+OMNIROUTE_MODEL = _env_value("OMNIROUTE_MODEL", "auto/coding")
+LLM_PROVIDER = _env_value("LLM_PROVIDER", "omniroute").lower()
 
 # ---------------------------------------------------------------------------
 # Optional, env-gated crypto seal configuration (default OFF).
