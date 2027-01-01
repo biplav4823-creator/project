@@ -31,9 +31,9 @@ Base: main @ 4717835. New branch: audit/full-review (local only; no push/merge/t
 - Private keys: fixed — public-only key decode (rsa_private_pem/ec_private_pem never decoded).
 - readiness_audit.py: now covered by a smoke test (tests/test_readiness_audit_smoke.py) that runs `core.readiness_audit.main([])` and asserts exit code 0 with no FAIL in output.
 - Bandit baseline has slack (26 measured vs 34 baseline).
-- backups/ is tracked (informational).
+- backups/ is tracked (informational; kept as requested).
 - "0x0x01" typo: not found in repo.
-- No LICENSE file (needs your decision).
+- No root LICENSE before; added MIT LICENSE (copied from qshield_pqc/LICENSE). Also, the QShield sub-project source is now included under qshield_pqc/ (extracted from QShield_Complete_Package_0.1.0.zip, normalized to LF/no BOM).
 
 ## Known limitations
 - Job Object is process control, not a filesystem/network/credential sandbox.
