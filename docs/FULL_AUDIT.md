@@ -25,11 +25,11 @@ Base: main @ 4717835. New branch: audit/full-review (local only; no push/merge/t
 - P6: response size cap enforced while streaming (_read_limited) in llm.py and llm_diagnostics.py; oversized streamed payloads raise before completion. Tests added.
 
 ## PHASE 5 — Known issues (NOT fully fixed; documented, not tested)
-- Sealed errors: readable redacted error remains beside sealed_error_b64 (open item).
-- Unknown JARVIS_CRYPTO_SEAL_MODE still enables sealing (open item).
-- crypto_seal._scrub returns raw text if redaction fails (open item).
-- Private keys still decoded in crypto_seal_config (open item).
-- readiness_audit.py has no dedicated test (0% coverage) (open item).
+- Sealed errors: fixed — when sealing succeeds, the readable `error` key is removed from the persisted payload and replaced by `sealed_error_b64` (core/llm.py `_maybe_seal_error`; test added).
+- Unknown JARVIS_CRYPTO_SEAL_MODE: fixed — mode allowlist (only on/true/1 enable sealing).
+- crypto_seal._scrub: fixed — fail-closed (redaction failure returns `<redacted>`).
+- Private keys: fixed — public-only key decode (rsa_private_pem/ec_private_pem never decoded).
+- readiness_audit.py: now covered by a smoke test (tests/test_readiness_audit_smoke.py) that runs `core.readiness_audit.main([])` and asserts exit code 0 with no FAIL in output.
 - Bandit baseline has slack (26 measured vs 34 baseline).
 - backups/ is tracked (informational).
 - "0x0x01" typo: not found in repo.
