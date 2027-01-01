@@ -3,25 +3,36 @@ import unittest
 from pathlib import Path
 
 try:
-    from cryptography.hazmat.primitives.asymmetric import mlkem, mldsa
-    HAS_PQC = hasattr(mlkem, "MLKEM768PrivateKey") and hasattr(mldsa, "MLDSA65PrivateKey")
+    from cryptography.hazmat.primitives.asymmetric import mldsa, mlkem
+
+    HAS_PQC = hasattr(mlkem, "MLKEM768PrivateKey") and hasattr(
+        mldsa, "MLDSA65PrivateKey"
+    )
 except ImportError:
     HAS_PQC = False
 
-from qshield.envelope import decrypt_file, encrypt_file, sign_file, verify_file_signature
+from qshield.envelope import (
+    decrypt_file,
+    encrypt_file,
+    sign_file,
+    verify_file_signature,
+)
 from qshield.errors import QShieldError
 from qshield.identity import create_identity, load_identity
 
 
-@unittest.skipUnless(HAS_PQC, "Requires cryptography with ML-KEM and ML-DSA support (>=47; project installs >=51.0.1)")
+@unittest.skipUnless(
+    HAS_PQC,
+    "Requires cryptography with ML-KEM and ML-DSA support (>=47; project installs >=51.0.1)",
+)
 class PQCRoundTripTests(unittest.TestCase):
     def test_hybrid_file_roundtrip_and_signature_trust(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             sender_dir = root / "sender"
             recipient_dir = root / "recipient"
-            sender_public = create_identity(sender_dir, "sender passphrase with enough length")
-            recipient_public = create_identity(recipient_dir, "recipient passphrase long enough")
+            create_identity(sender_dir, "sender passphrase with enough length")
+            create_identity(recipient_dir, "recipient passphrase long enough")
             sender = load_identity(sender_dir, "sender passphrase with enough length")
             recipient = load_identity(recipient_dir, "recipient passphrase long enough")
             source = root / "plain.bin"
@@ -30,8 +41,19 @@ class PQCRoundTripTests(unittest.TestCase):
             original = bytes(range(256)) * 100
             source.write_bytes(original)
 
-            encrypt_file(source, encrypted, recipient_dir / "public.json", sender, chunk_size=4096)
-            details = decrypt_file(encrypted, decrypted, recipient, trusted_sender_path=sender_dir / "public.json")
+            encrypt_file(
+                source,
+                encrypted,
+                recipient_dir / "public.json",
+                sender,
+                chunk_size=4096,
+            )
+            details = decrypt_file(
+                encrypted,
+                decrypted,
+                recipient,
+                trusted_sender_path=sender_dir / "public.json",
+            )
             self.assertTrue(details["sender_trusted"])
             self.assertEqual(decrypted.read_bytes(), original)
 
@@ -52,12 +74,23 @@ class PQCRoundTripTests(unittest.TestCase):
             recipient = load_identity(recipient_dir, "recipient passphrase long enough")
             source, encrypted, output = root / "in", root / "in.qse", root / "out"
             source.write_bytes(b"hello qshield" * 1000)
-            encrypt_file(source, encrypted, recipient_dir / "public.json", sender, chunk_size=4096)
+            encrypt_file(
+                source,
+                encrypted,
+                recipient_dir / "public.json",
+                sender,
+                chunk_size=4096,
+            )
             blob = bytearray(encrypted.read_bytes())
             blob[-20] ^= 1
             encrypted.write_bytes(blob)
             with self.assertRaises(QShieldError):
-                decrypt_file(encrypted, output, recipient, trusted_sender_path=sender_dir / "public.json")
+                decrypt_file(
+                    encrypted,
+                    output,
+                    recipient,
+                    trusted_sender_path=sender_dir / "public.json",
+                )
             self.assertFalse(output.exists())
 
 

@@ -1,19 +1,28 @@
 from __future__ import annotations
 
-import json
 import os
 import struct
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives.asymmetric.x25519 import (
+    X25519PrivateKey,
+    X25519PublicKey,
+)
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
-from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
 
-from .crypto import b64d, b64e, canonical_json, fingerprint_public_core, parse_json, require_pqc_backend
+from .crypto import (
+    b64d,
+    b64e,
+    canonical_json,
+    fingerprint_public_core,
+    parse_json,
+    require_pqc_backend,
+)
 from .errors import FormatError, IntegrityError, TrustError
 
 PRIVATE_MAGIC = b"QSK1"
@@ -26,7 +35,9 @@ MAX_KDF_ITERATIONS = 8
 MAX_KDF_LANES = 8
 
 
-def _derive_wrapping_key(password: str, salt: bytes, *, memory_kib: int, iterations: int, lanes: int) -> bytes:
+def _derive_wrapping_key(
+    password: str, salt: bytes, *, memory_kib: int, iterations: int, lanes: int
+) -> bytes:
     if not isinstance(password, str) or not password:
         raise ValueError("A non-empty passphrase is required")
     if not (8 <= memory_kib <= MAX_KDF_MEMORY_KIB):
@@ -47,8 +58,14 @@ def _derive_wrapping_key(password: str, salt: bytes, *, memory_kib: int, iterati
         raise FormatError("Could not derive the private-key protection key") from exc
 
 
-def _seal_private_payload(payload: bytes, password: str, *, memory_kib: int = PRIVATE_KDF_MEMORY_KIB,
-                          iterations: int = PRIVATE_KDF_ITERATIONS, lanes: int = PRIVATE_KDF_LANES) -> bytes:
+def _seal_private_payload(
+    payload: bytes,
+    password: str,
+    *,
+    memory_kib: int = PRIVATE_KDF_MEMORY_KIB,
+    iterations: int = PRIVATE_KDF_ITERATIONS,
+    lanes: int = PRIVATE_KDF_LANES,
+) -> bytes:
     salt = os.urandom(16)
     nonce = os.urandom(12)
     header = {
@@ -63,7 +80,9 @@ def _seal_private_payload(payload: bytes, password: str, *, memory_kib: int = PR
     }
     header_bytes = canonical_json(header)
     prefix = PRIVATE_MAGIC + struct.pack(">I", len(header_bytes)) + header_bytes
-    key = _derive_wrapping_key(password, salt, memory_kib=memory_kib, iterations=iterations, lanes=lanes)
+    key = _derive_wrapping_key(
+        password, salt, memory_kib=memory_kib, iterations=iterations, lanes=lanes
+    )
     return prefix + AESGCM(key).encrypt(nonce, payload, prefix)
 
 
@@ -71,11 +90,18 @@ def _open_private_payload(blob: bytes, password: str) -> bytes:
     if len(blob) < 8 + 16 or blob[:4] != PRIVATE_MAGIC:
         raise FormatError("Not a QShield private-key file")
     header_length = struct.unpack(">I", blob[4:8])[0]
-    if not 1 <= header_length <= MAX_PRIVATE_HEADER or len(blob) < 8 + header_length + 16:
+    if (
+        not 1 <= header_length <= MAX_PRIVATE_HEADER
+        or len(blob) < 8 + header_length + 16
+    ):
         raise FormatError("Malformed QShield private-key header")
-    header_bytes = blob[8:8 + header_length]
+    header_bytes = blob[8 : 8 + header_length]
     header = parse_json(header_bytes, description="private-key header")
-    if header.get("format") != "qshield-private-v1" or header.get("kdf") != "Argon2id" or header.get("cipher") != "AES-256-GCM":
+    if (
+        header.get("format") != "qshield-private-v1"
+        or header.get("kdf") != "Argon2id"
+        or header.get("cipher") != "AES-256-GCM"
+    ):
         raise FormatError("Unsupported private-key format or algorithm")
     salt = b64d(header.get("salt"), field="salt")
     nonce = b64d(header.get("nonce"), field="nonce")
@@ -84,17 +110,24 @@ def _open_private_payload(blob: bytes, password: str) -> bytes:
     memory_kib = header.get("memory_kib")
     iterations = header.get("iterations")
     lanes = header.get("lanes")
-    if not all(isinstance(x, int) and not isinstance(x, bool) for x in (memory_kib, iterations, lanes)):
+    if not all(
+        isinstance(x, int) and not isinstance(x, bool)
+        for x in (memory_kib, iterations, lanes)
+    ):
         raise FormatError("Invalid Argon2id parameters")
-    key = _derive_wrapping_key(password, salt, memory_kib=memory_kib, iterations=iterations, lanes=lanes)
-    prefix = blob[:8 + header_length]
+    key = _derive_wrapping_key(
+        password, salt, memory_kib=memory_kib, iterations=iterations, lanes=lanes
+    )
+    prefix = blob[: 8 + header_length]
     try:
-        return AESGCM(key).decrypt(nonce, blob[8 + header_length:], prefix)
+        return AESGCM(key).decrypt(nonce, blob[8 + header_length :], prefix)
     except InvalidTag as exc:
         raise IntegrityError("Wrong passphrase or damaged private-key file") from exc
 
 
-def _public_core(mlkem_public: bytes, x25519_public: bytes, mldsa_public: bytes) -> dict[str, Any]:
+def _public_core(
+    mlkem_public: bytes, x25519_public: bytes, mldsa_public: bytes
+) -> dict[str, Any]:
     return {
         "format": "qshield-public-v1",
         "version": 1,
@@ -145,17 +178,19 @@ def create_identity(directory: str | Path, password: str) -> dict[str, Any]:
     fingerprint = fingerprint_public_core(public_core)
     public_bundle = dict(public_core)
     public_bundle["fingerprint"] = fingerprint
-    public_bundle["created_utc"] = datetime.now(timezone.utc).isoformat()
+    public_bundle["created_utc"] = datetime.now(UTC).isoformat()
 
-    private_payload = canonical_json({
-        "format": "qshield-private-payload-v1",
-        "fingerprint": fingerprint,
-        "seeds": {
-            "mlkem768": b64e(kem_seed),
-            "x25519": b64e(x_seed),
-            "mldsa65": b64e(sign_seed),
-        },
-    })
+    private_payload = canonical_json(
+        {
+            "format": "qshield-private-payload-v1",
+            "fingerprint": fingerprint,
+            "seeds": {
+                "mlkem768": b64e(kem_seed),
+                "x25519": b64e(x_seed),
+                "mldsa65": b64e(sign_seed),
+            },
+        }
+    )
     private_blob = _seal_private_payload(private_payload, password)
 
     # Public information is safe to share; private material remains encrypted at rest.
@@ -170,8 +205,11 @@ def load_public_bundle(path: str | Path) -> dict[str, Any]:
         bundle = parse_json(path.read_bytes(), description="public key bundle")
     except OSError as exc:
         raise FormatError(f"Could not read public bundle: {path}") from exc
-    if (bundle.get("format") != "qshield-public-v1"
-            or type(bundle.get("version")) is not int or bundle.get("version") != 1):
+    if (
+        bundle.get("format") != "qshield-public-v1"
+        or type(bundle.get("version")) is not int
+        or bundle.get("version") != 1
+    ):
         raise FormatError("Unsupported public key bundle")
     expected_algorithms = {
         "kem": "ML-KEM-768 (FIPS 203)",
@@ -188,10 +226,14 @@ def load_public_bundle(path: str | Path) -> dict[str, Any]:
     mldsa_raw = b64d(keys.get("mldsa65"), field="mldsa65 public key")
     if len(mlkem_raw) != 1184 or len(x_raw) != 32 or len(mldsa_raw) != 1952:
         raise FormatError("Public key has an unexpected length")
-    core = {k: bundle[k] for k in ("format", "version", "algorithms", "keys") if k in bundle}
+    core = {
+        k: bundle[k] for k in ("format", "version", "algorithms", "keys") if k in bundle
+    }
     expected = fingerprint_public_core(core)
     if bundle.get("fingerprint") != expected:
-        raise IntegrityError("Public bundle fingerprint does not match its key material")
+        raise IntegrityError(
+            "Public bundle fingerprint does not match its key material"
+        )
     # Parse cryptographic encodings, not just lengths.
     _, MLKEM768PublicKey, _, MLDSA65PublicKey = require_pqc_backend()
     try:
@@ -210,7 +252,9 @@ def load_identity(directory: str | Path, password: str) -> dict[str, Any]:
         private_blob = (directory / "private.qsk").read_bytes()
     except OSError as exc:
         raise FormatError(f"Could not read private key file in {directory}") from exc
-    payload = parse_json(_open_private_payload(private_blob, password), description="private-key payload")
+    payload = parse_json(
+        _open_private_payload(private_blob, password), description="private-key payload"
+    )
     if payload.get("format") != "qshield-private-payload-v1":
         raise FormatError("Unsupported private-key payload")
     if payload.get("fingerprint") != public_bundle["fingerprint"]:
@@ -246,9 +290,15 @@ def load_identity(directory: str | Path, password: str) -> dict[str, Any]:
     }
 
 
-def verify_signer_fingerprint(expected_bundle: dict[str, Any], actual_fingerprint: str,
-                               actual_mldsa_public: bytes) -> None:
+def verify_signer_fingerprint(
+    expected_bundle: dict[str, Any], actual_fingerprint: str, actual_mldsa_public: bytes
+) -> None:
     expected_keys = expected_bundle.get("keys", {})
-    expected_mldsa = b64d(expected_keys.get("mldsa65"), field="trusted ML-DSA public key")
-    if expected_bundle.get("fingerprint") != actual_fingerprint or expected_mldsa != actual_mldsa_public:
+    expected_mldsa = b64d(
+        expected_keys.get("mldsa65"), field="trusted ML-DSA public key"
+    )
+    if (
+        expected_bundle.get("fingerprint") != actual_fingerprint
+        or expected_mldsa != actual_mldsa_public
+    ):
         raise TrustError("Signer does not match the trusted public-key fingerprint")

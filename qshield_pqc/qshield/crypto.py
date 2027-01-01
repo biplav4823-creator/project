@@ -18,8 +18,14 @@ FILE_END_MARKER = b"QSHIELD-FRAME-END-v1"
 def require_pqc_backend() -> tuple[Any, Any]:
     """Load standardized ML-KEM-768 and ML-DSA-65 classes lazily."""
     try:
-        from cryptography.hazmat.primitives.asymmetric.mlkem import MLKEM768PrivateKey, MLKEM768PublicKey
-        from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey, MLDSA65PublicKey
+        from cryptography.hazmat.primitives.asymmetric.mldsa import (
+            MLDSA65PrivateKey,
+            MLDSA65PublicKey,
+        )
+        from cryptography.hazmat.primitives.asymmetric.mlkem import (
+            MLKEM768PrivateKey,
+            MLKEM768PublicKey,
+        )
     except (ImportError, AttributeError) as exc:
         raise BackendError(
             "QShield needs cryptography>=51.0.1 with ML-KEM-768 and ML-DSA-65 support. "
@@ -42,7 +48,9 @@ def b64d(value: str, *, field: str) -> bytes:
 
 
 def canonical_json(value: dict[str, Any]) -> bytes:
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii")
+    return json.dumps(
+        value, sort_keys=True, separators=(",", ":"), ensure_ascii=True
+    ).encode("ascii")
 
 
 def parse_json(data: bytes, *, description: str) -> dict[str, Any]:
@@ -60,7 +68,9 @@ def fingerprint_public_core(core: dict[str, Any]) -> str:
     return f"sha256:{digest}"
 
 
-def derive_hybrid_key(classical_secret: bytes, pq_secret: bytes, salt: bytes, recipient_fingerprint: str) -> bytes:
+def derive_hybrid_key(
+    classical_secret: bytes, pq_secret: bytes, salt: bytes, recipient_fingerprint: str
+) -> bytes:
     """Combine independent X25519 and ML-KEM secrets with HKDF-SHA-384."""
     if len(classical_secret) != 32 or len(pq_secret) != 32 or len(salt) != 32:
         raise ValueError("Unexpected shared-secret or salt length")
