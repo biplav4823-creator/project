@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "qshield-pqc"
+version = "0.1.0"
+description = "A modular hybrid post-quantum file-encryption and signing toolkit"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "QShield Project" }]
+dependencies = ["cryptography>=51.0.1,<52"]
+
+[project.scripts]
+qshield = "qshield.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["qshield*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
