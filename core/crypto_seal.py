@@ -93,7 +93,7 @@ def _scrub(text: str) -> str:
 
         return redact(text)
     except Exception:  # noqa: BLE001 -- fail-closed redaction
-        return text
+        return "<redacted>"
 
 
 # Lazy cryptography import (module must import even if cryptography absent)
