@@ -5,7 +5,7 @@ def test_readiness_audit_main(capsys):
     out = capsys.readouterr().out
     assert rc == 0
     assert "SUMMARY" in out
-    assert "FAIL" not in out
+    assert "FAIL=0" in out
 
 
 def test_maybe_seal_error_drops_readable_error(monkeypatch):
