@@ -141,7 +141,7 @@ def _maybe_seal_error(payload: dict[str, Any]) -> dict[str, Any]:
         if not res.ok:
             return payload
         sealed = _b64.urlsafe_b64encode(res.value).rstrip(b"=").decode("ascii")
-        out = dict(payload)
+        out = {k: v for k, v in payload.items() if k != "error"}
         out["sealed_error_b64"] = sealed
         return out
     except Exception:  # noqa: BLE001 -- sealing is optional, never break errors
