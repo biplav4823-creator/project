@@ -50,6 +50,7 @@ comtypes==1.5.1
 pypiwin32==223
 pywin32==312
 SpeechRecognition==3.19.0
+PyAudio==0.2.14
 Pygments==2.21.0
 pyparsing==3.3.3
 pytest==9.2.0

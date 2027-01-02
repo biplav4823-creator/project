@@ -6,3 +6,4 @@ requests
 cryptography
 pyttsx3
 SpeechRecognition
+PyAudio
