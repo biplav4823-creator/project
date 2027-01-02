@@ -1,7 +1,8 @@
 import contextvars
+import json
 import os
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Any
 
 import requests
@@ -140,7 +141,7 @@ def _maybe_seal_error(payload: dict[str, Any]) -> dict[str, Any]:
         if not res.ok:
             return payload
         sealed = _b64.urlsafe_b64encode(res.value).rstrip(b"=").decode("ascii")
-        out = dict(payload)
+        out = {k: v for k, v in payload.items() if k != "error"}
         out["sealed_error_b64"] = sealed
         return out
     except Exception:  # noqa: BLE001 -- sealing is optional, never break errors
@@ -254,6 +255,87 @@ def _response_size(response):
     return size
 
 
+def _declared_size(response):
+    """Return the Content-Length header when present, else None."""
+    headers = getattr(response, "headers", None)
+    if headers is None or not hasattr(headers, "get"):
+        return None
+    try:
+        value = headers.get("Content-Length")
+        if value is None:
+            value = headers.get("content-length")
+        if value is None:
+            return None
+        return int(value)
+    except (TypeError, ValueError, AttributeError):
+        return None
+
+
+def _stream_iterator(response):
+    iter_content = getattr(response, "iter_content", None)
+    if not callable(iter_content):
+        return None
+    try:
+        iterator = iter(iter_content(chunk_size=8192))
+    except TypeError:
+        return None
+    if not isinstance(iterator, Iterator):
+        return None
+    return iterator
+
+
+def _read_limited(response, max_bytes=None):
+    """Read a provider body, enforcing max_bytes before it completes.
+
+    Streams 8192-byte chunks when the response supports it and raises as soon
+    as the accumulated size exceeds max_bytes. Falls back to the already
+    materialized payload (or response.json()) for non-streaming responses.
+    """
+    if max_bytes is None:
+        max_bytes = MAX_RESPONSE_BYTES
+
+    declared = _declared_size(response)
+    if declared is not None and declared > max_bytes:
+        raise RuntimeError(f"Provider response exceeded size cap ({declared} bytes)")
+
+    iterator = _stream_iterator(response)
+    if iterator is not None:
+        chunks = []
+        total = 0
+        for chunk in iterator:
+            if not isinstance(chunk, (bytes, bytearray, memoryview)):
+                break
+            total += len(chunk)
+            if total > max_bytes:
+                raise RuntimeError(
+                    f"Provider response exceeded size cap ({total} bytes)"
+                )
+            chunks.append(bytes(chunk))
+        else:
+            data = b"".join(chunks)
+            if len(data) > max_bytes:
+                raise RuntimeError(
+                    f"Provider response exceeded size cap ({len(data)} bytes)"
+                )
+            return data
+
+    content = getattr(response, "content", None)
+    if isinstance(content, str):
+        content = content.encode("utf-8")
+    if isinstance(content, (bytes, bytearray, memoryview)) and len(content) > 0:
+        data = bytes(content)
+        if len(data) > max_bytes:
+            raise RuntimeError(
+                f"Provider response exceeded size cap ({len(data)} bytes)"
+            )
+        return data
+
+    payload = response.json()
+    if isinstance(payload, str):
+        return payload.encode("utf-8")
+    return json.dumps(payload, ensure_ascii=False).encode("utf-8")
+
+
 def _ask_omniroute(messages, model):
     start = time.monotonic()
     prompt_chars = sum(len(m.get("content", "")) for m in messages)
@@ -274,15 +356,18 @@ def _ask_omniroute(messages, model):
                     "max_tokens": 2048,
                 },
                 timeout=120,
+                stream=True,
             ),
         )
-        _size = _response_size(response)
-        if _size > MAX_RESPONSE_BYTES:
-            raise RuntimeError(f"Provider response exceeded size cap ({_size} bytes)")
-        data = response.json()
+        data = json.loads(_read_limited(response, MAX_RESPONSE_BYTES))
         choices = data.get("choices") or []
         if not choices:
             raise RuntimeError("OmniRoute returned no completion choices.")
+        finish_reason = choices[0].get("finish_reason")
+        if finish_reason in ("length", "max_tokens"):
+            raise RuntimeError(
+                f"Provider response was truncated (finish_reason={finish_reason})."
+            )
 
         content = (choices[0].get("message") or {}).get("content")
         if isinstance(content, str) and content.strip():
@@ -336,12 +421,11 @@ def _ask_ollama(messages, ollama_url=None, ollama_model=None):
             url,
             json={"model": model, "messages": messages, "stream": False},
             timeout=120,
+            stream=True,
         )
         response.raise_for_status()
-        _size = _response_size(response)
-        if _size > MAX_RESPONSE_BYTES:
-            raise RuntimeError(f"Provider response exceeded size cap ({_size} bytes)")
-        answer = ((response.json().get("message") or {}).get("content") or "").strip()
+        payload = json.loads(_read_limited(response, MAX_RESPONSE_BYTES))
+        answer = ((payload.get("message") or {}).get("content") or "").strip()
         if not answer:
             raise RuntimeError("Ollama returned no text response.")
 
@@ -386,6 +470,8 @@ def last_provider():
 
 
 def ask_messages(messages, ollama_url=None, ollama_model=None):
+    if LLM_PROVIDER not in ("ollama", "omniroute"):
+        raise ValueError(f"Unknown LLM_PROVIDER: {LLM_PROVIDER!r}")
     if LLM_PROVIDER == "ollama":
         pending_error = None
         try:

@@ -13,8 +13,8 @@ import speech_recognition as sr
 
 # ---------------- CONFIGURATION ----------------
 
-OLLAMA_URL = "http://localhost:11434/api/chat"
-MODEL = "llama3.2:3b"
+OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434/api/chat")
+MODEL = os.getenv("OLLAMA_MODEL", "qwen3.5:4b")
 
 conversation = []
 

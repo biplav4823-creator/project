@@ -1,5 +1,6 @@
 import json
 import os
+from collections.abc import Iterator
 from urllib.parse import urlsplit, urlunsplit
 
 import requests
@@ -49,25 +50,94 @@ def _valid_url(value):
         return False
 
 
-def _response_size(response):
+def _origin(value):
+    """Return (scheme, hostname, port) for an HTTP(S) URL, else None."""
+    try:
+        parsed = urlsplit(str(value))
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            return None
+        port = parsed.port
+    except (TypeError, ValueError):
+        return None
+    if port is None:
+        port = 443 if parsed.scheme == "https" else 80
+    return (parsed.scheme.lower(), parsed.hostname.lower(), port)
+
+
+def _declared_size(response):
     headers = getattr(response, "headers", None)
-    size = None
-    if headers is not None and hasattr(headers, "get"):
-        try:
-            cl = headers.get("Content-Length")
-            if cl is None:
-                cl = headers.get("content-length")
-            if cl is not None:
-                size = int(cl)
-        except (TypeError, ValueError, AttributeError):
-            size = None
-    if size is None:
-        content = getattr(response, "content", None)
-        if isinstance(content, (bytes, bytearray, str)):
-            size = len(content)
+    if headers is None or not hasattr(headers, "get"):
+        return None
+    try:
+        value = headers.get("Content-Length")
+        if value is None:
+            value = headers.get("content-length")
+        if value is None:
+            return None
+        return int(value)
+    except (TypeError, ValueError, AttributeError):
+        return None
+
+
+def _stream_iterator(response):
+    iter_content = getattr(response, "iter_content", None)
+    if not callable(iter_content):
+        return None
+    try:
+        iterator = iter(iter_content(chunk_size=8192))
+    except TypeError:
+        return None
+    if not isinstance(iterator, Iterator):
+        return None
+    return iterator
+
+
+def _read_limited(response, max_bytes=MAX_RESPONSE_BYTES):
+    """Read a response body, enforcing max_bytes before the body completes.
+
+    Streams the response with iter_content and raises as soon as the accumulated
+    size exceeds max_bytes, so an oversized payload is never fully downloaded.
+    Non-streaming response doubles fall back to their already-materialized
+    payload so callers can decode JSON without a full-download live path.
+    """
+    declared = _declared_size(response)
+    if declared is not None and declared > max_bytes:
+        raise RuntimeError(f"Provider response exceeded size cap ({declared} bytes)")
+
+    iterator = _stream_iterator(response)
+    if iterator is not None:
+        chunks = []
+        total = 0
+        for chunk in iterator:
+            if not isinstance(chunk, (bytes, bytearray, memoryview)):
+                break
+            total += len(chunk)
+            if total > max_bytes:
+                raise RuntimeError(
+                    f"Provider response exceeded size cap ({total} bytes)"
+                )
+            chunks.append(bytes(chunk))
         else:
-            size = 0
-    return size
+            data = b"".join(chunks)
+            if len(data) > max_bytes:
+                raise RuntimeError(
+                    f"Provider response exceeded size cap ({len(data)} bytes)"
+                )
+            return data
+
+    content = getattr(response, "content", None)
+    if isinstance(content, str):
+        content = content.encode("utf-8")
+    if isinstance(content, (bytes, bytearray, memoryview)):
+        data = bytes(content)
+        if len(data) > max_bytes:
+            raise RuntimeError(
+                f"Provider response exceeded size cap ({len(data)} bytes)"
+            )
+        return data
+
+    payload = response.json()
+    return json.dumps(payload, ensure_ascii=False).encode("utf-8")
 
 
 def _result(provider, url, status, reachable, detail, **extra):
@@ -157,11 +227,16 @@ def _extract_names(payload, collection_key, name_key):
 def probe_omniroute(base_url=None, api_key=None, timeout=4):
     """Probe the configured OpenAI-compatible model catalog without running a model."""
     base_url = (OMNIROUTE_BASE_URL if base_url is None else str(base_url)).rstrip("/")
-    api_key = (
-        os.getenv("OMNIROUTE_API_KEY", "").strip()
-        if api_key is None
-        else str(api_key).strip()
-    )
+    origin = _origin(base_url)
+    configured_origin = _origin(OMNIROUTE_BASE_URL)
+    if api_key is None:
+        api_key = (
+            os.getenv("OMNIROUTE_API_KEY", "").strip()
+            if origin == configured_origin
+            else ""
+        )
+    else:
+        api_key = str(api_key).strip()
 
     common = {"api_key_configured": bool(api_key)}
     if not _valid_url(base_url):
@@ -180,7 +255,13 @@ def probe_omniroute(base_url=None, api_key=None, timeout=4):
         headers["Authorization"] = f"Bearer {api_key}"
 
     try:
-        response = requests.get(url, headers=headers, timeout=timeout)
+        response = requests.get(
+            url,
+            headers=headers,
+            timeout=timeout,
+            allow_redirects=False,
+            stream=True,
+        )
     except requests.Timeout as exc:
         return _transport_failure("omniroute", url, exc, **common)
     except requests.ConnectionError as exc:
@@ -189,22 +270,32 @@ def probe_omniroute(base_url=None, api_key=None, timeout=4):
         return _transport_failure("omniroute", url, exc, **common)
 
     status_code = response.status_code
+    if 300 <= status_code < 400:
+        return _result(
+            "omniroute",
+            url,
+            "authentication_required",
+            True,
+            "The gateway redirected the request; redirects are not followed. "
+            "Configure the final base URL directly.",
+            http_status=status_code,
+            **common,
+        )
     if not 200 <= status_code < 300:
         return _http_failure("omniroute", url, status_code, bool(api_key))
 
-    _size = _response_size(response)
-    if _size > MAX_RESPONSE_BYTES:
+    try:
+        payload = json.loads(_read_limited(response, MAX_RESPONSE_BYTES))
+    except RuntimeError as exc:
         return _result(
             "omniroute",
             url,
             "invalid_response",
             True,
-            f"Provider response exceeded size cap ({_size} bytes).",
+            f"{exc}",
             http_status=status_code,
             **common,
         )
-    try:
-        payload = response.json()
     except ValueError:
         return _result(
             "omniroute",
@@ -262,7 +353,7 @@ def probe_ollama(base_url=None, timeout=4):
         url = f"{base_url}/api/tags"
 
     try:
-        response = requests.get(url, timeout=timeout)
+        response = requests.get(url, timeout=timeout, stream=True)
     except requests.Timeout as exc:
         return _transport_failure("ollama", url, exc)
     except requests.ConnectionError as exc:
@@ -274,18 +365,17 @@ def probe_ollama(base_url=None, timeout=4):
     if not 200 <= status_code < 300:
         return _http_failure("ollama", url, status_code)
 
-    _size = _response_size(response)
-    if _size > MAX_RESPONSE_BYTES:
+    try:
+        payload = json.loads(_read_limited(response, MAX_RESPONSE_BYTES))
+    except RuntimeError as exc:
         return _result(
             "ollama",
             url,
             "invalid_response",
             True,
-            f"Provider response exceeded size cap ({_size} bytes).",
+            f"{exc}",
             http_status=status_code,
         )
-    try:
-        payload = response.json()
     except ValueError:
         return _result(
             "ollama",
