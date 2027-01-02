@@ -44,5 +44,13 @@ Base: main @ 4717835. New branch: audit/full-review (local only; no push/merge/t
 - Voice stubs remain stubs by design.
 - Coverage floors unchanged (Ubuntu 61 / Windows 62).
 
+## Addendum 2027-01-02 — follow-up work merged to main
+- **Voice entry point fixed:** `pyttsx3`, `SpeechRecognition`, `PyAudio` declared in requirements/base.txt + constraints.txt; `jarvis.py` imports and starts (banner + TTS); `python -m core.main` runs and completes `calculate 2+3` -> `5`.
+- **QShield PQC sub-project included** under `qshield_pqc/` (from QShield_Complete_Package_0.1.0.zip, LF-normalized). Doctor READY on cryptography 51.0.1.
+- **QShield Phase A tests:** 23 passing tests covering ciphertext/header/final-frame tampering, truncation, frame reordering, missing/invalid signature, trailing bytes, wrong recipient, no-output-on-failure, zero/one/multi/large files, full CLI (init/fingerprint/encrypt/decrypt/sign/verify/doctor), and backend readiness.
+- **QShield Phase B hardening:** tightened Argon2id limits (128 MiB / 6 iterations), Windows ACL attempt on identity dir/private key, atomic identity/public/signature writes, `--strict-sender` pinning mode.
+- **Gates at final HEAD:** pytest 294 passed, quality_gate all PASS, verify_pre_master BASELINE PASSED, check_text_encoding clean, readiness_audit PASS=34 FAIL=0 GAP=0 SKIP=1.
+- All work merged and pushed to origin/main.
+
 ## Go/No-Go
-NOT READY for release: Phase 4 subsystems (every subsystem end-to-end), Phase 5 crypto/readiness_audit fixes, and push/merge of branch audit/full-review are outstanding. Local gates green at current HEAD.
+Audit fixes, QShield Phase A + partial Phase B, and jarvis voice dependencies are merged and pushed. Remaining before a production release: QShield Phase C independent cryptographic review and Phase D production engineering (CI, fuzzing, benchmarks, SBOM, signed releases) and full Phase 4 subsystem end-to-end validation.
