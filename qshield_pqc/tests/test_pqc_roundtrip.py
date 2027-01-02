@@ -82,7 +82,10 @@ class PQCRoundTripTests(unittest.TestCase):
                 chunk_size=4096,
             )
             blob = bytearray(encrypted.read_bytes())
-            blob[-20] ^= 1
+            header_len = int.from_bytes(blob[4:8], "big")
+            frame_offset = 8 + header_len
+            self.assertEqual(blob[frame_offset], 0)
+            blob[frame_offset + 5] ^= 1  # data-frame ciphertext byte
             encrypted.write_bytes(blob)
             with self.assertRaises(QShieldError):
                 decrypt_file(
