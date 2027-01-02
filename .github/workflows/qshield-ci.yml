@@ -1,0 +1,36 @@
+name: qshield-ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    name: qshield-tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        working-directory: qshield_pqc
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install cryptography (version pinned by QShield)
+        run: python -m pip install --upgrade pip && python -m pip install "cryptography==51.0.1"
+
+      - name: Run QShield tests
+        env:
+          PYTHONPATH: ${{ github.workspace }}/qshield_pqc
+        run: python -m pytest tests -q
+
+      - name: Doctor
+        env:
+          PYTHONPATH: ${{ github.workspace }}/qshield_pqc
+        run: python -m qshield doctor
