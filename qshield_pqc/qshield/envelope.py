@@ -236,12 +236,15 @@ def decrypt_file(
     recipient_identity: dict,
     *,
     trusted_sender_path: str | Path | None = None,
+    require_trusted_sender: bool = False,
     force: bool = False,
 ) -> dict:
     source = Path(source)
     destination = Path(destination)
     if source.resolve() == destination.resolve():
         raise ValueError("Input and output paths must be different")
+    if require_trusted_sender and trusted_sender_path is None:
+        raise TrustError("Strict sender mode requires a trusted sender public bundle")
     _, _, _, MLDSA65PublicKey = require_pqc_backend()
     recipient_public = recipient_identity["public"]
     trusted_bundle = (
@@ -450,9 +453,15 @@ def sign_file(
         "signature": b64e(signature),
     }
     signature_path = signature_path.expanduser()
-    if signature_path.exists() and not force:
-        raise FileExistsError(f"Signature file exists (use --force): {signature_path}")
-    signature_path.write_bytes(canonical_json(value) + b"\n")
+    out, temp_path, destination = _atomic_output(signature_path, force)
+    try:
+        out.write(canonical_json(value) + b"\n")
+        _publish_output(out, temp_path, destination, force)
+    except Exception:
+        if not out.closed:
+            out.close()
+        temp_path.unlink(missing_ok=True)
+        raise
     try:
         if os.name != "nt":
             signature_path.chmod(0o600)

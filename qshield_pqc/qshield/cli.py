@@ -105,6 +105,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Sender public.json to pin and authenticate sender identity",
     )
     decrypt.add_argument(
+        "--strict-sender",
+        action="store_true",
+        help="Require sender identity pinning (fails without --trusted-sender)",
+    )
+    decrypt.add_argument(
         "--out", type=Path, help="Output path (default: remove .qse suffix)"
     )
     decrypt.add_argument(
@@ -207,6 +212,7 @@ def main(argv: list[str] | None = None) -> int:
                 output,
                 identity,
                 trusted_sender_path=args.trusted_sender,
+                require_trusted_sender=args.strict_sender,
                 force=args.force,
             )
             print(f"Decrypted and authenticated: {output}")

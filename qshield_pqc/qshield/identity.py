@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import os
 import struct
+import subprocess
+import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -30,8 +32,9 @@ PRIVATE_KDF_MEMORY_KIB = 64 * 1024
 PRIVATE_KDF_ITERATIONS = 3
 PRIVATE_KDF_LANES = 4
 MAX_PRIVATE_HEADER = 4096
-MAX_KDF_MEMORY_KIB = 256 * 1024
-MAX_KDF_ITERATIONS = 8
+# Tightened resource policy for untrusted private-key files (DoS reduction).
+MAX_KDF_MEMORY_KIB = 128 * 1024
+MAX_KDF_ITERATIONS = 6
 MAX_KDF_LANES = 8
 
 
@@ -144,13 +147,57 @@ def _public_core(
     }
 
 
-def _write_private_file(path: Path, blob: bytes) -> None:
-    path.write_bytes(blob)
+def _atomic_write_bytes(path: Path, data: bytes) -> None:
+    """Write bytes atomically (same-directory temp file + os.replace)."""
+    directory = path.parent if str(path.parent) else Path(".")
+    fd, temp_name = tempfile.mkstemp(
+        prefix=f".{path.name}.", suffix=".tmp", dir=directory
+    )
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temp_name, path)
+    except Exception:
+        try:
+            os.unlink(temp_name)
+        except OSError:
+            pass
+        raise
+
+
+def _restrict_windows_acl(path: Path) -> None:
+    """Best-effort restrictive NTFS ACL: remove inheritance, grant only the user."""
+    if os.name != "nt":
+        return
+    username = os.environ.get("USERNAME", "")
+    if not username:
+        return
+    try:
+        subprocess.run(
+            ["icacls", str(path), "/inheritance:r", "/grant:r", f"{username}:F"],
+            check=False,
+            capture_output=True,
+            timeout=30,
+        )
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def _restrict_permissions(path: Path, *, directory: bool = False) -> None:
     try:
         if os.name != "nt":
-            path.chmod(0o600)
+            path.chmod(0o700 if directory else 0o600)
+        else:
+            _restrict_windows_acl(path)
     except OSError:
         pass
+
+
+def _write_private_file(path: Path, blob: bytes) -> None:
+    _atomic_write_bytes(path, blob)
+    _restrict_permissions(path)
 
 
 def create_identity(directory: str | Path, password: str) -> dict[str, Any]:
@@ -160,6 +207,8 @@ def create_identity(directory: str | Path, password: str) -> dict[str, Any]:
     if directory.exists() and any(directory.iterdir()):
         raise FileExistsError(f"Identity directory is not empty: {directory}")
     directory.mkdir(parents=True, exist_ok=True)
+    # Restrict the directory before writing so children inherit the ACL.
+    _restrict_permissions(directory, directory=True)
 
     MLKEM768PrivateKey, _, MLDSA65PrivateKey, _ = require_pqc_backend()
     kem_private = MLKEM768PrivateKey.generate()
@@ -194,7 +243,9 @@ def create_identity(directory: str | Path, password: str) -> dict[str, Any]:
     private_blob = _seal_private_payload(private_payload, password)
 
     # Public information is safe to share; private material remains encrypted at rest.
-    (directory / "public.json").write_bytes(canonical_json(public_bundle) + b"\n")
+    _atomic_write_bytes(
+        directory / "public.json", canonical_json(public_bundle) + b"\n"
+    )
     _write_private_file(directory / "private.qsk", private_blob)
     return public_bundle
 
