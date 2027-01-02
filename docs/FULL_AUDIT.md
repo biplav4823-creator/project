@@ -47,7 +47,7 @@ Base: main @ 4717835. New branch: audit/full-review (local only; no push/merge/t
 ## Addendum 2027-01-02 — follow-up work merged to main
 - **Voice entry point fixed:** `pyttsx3`, `SpeechRecognition`, `PyAudio` declared in requirements/base.txt + constraints.txt; `jarvis.py` imports and starts (banner + TTS); `python -m core.main` runs and completes `calculate 2+3` -> `5`.
 - **QShield PQC sub-project included** under `qshield_pqc/` (from QShield_Complete_Package_0.1.0.zip, LF-normalized). Doctor READY on cryptography 51.0.1.
-- **QShield Phase A tests:** 23 passing tests covering ciphertext/header/final-frame tampering, truncation, frame reordering, missing/invalid signature, trailing bytes, wrong recipient, no-output-on-failure, zero/one/multi/large files, full CLI (init/fingerprint/encrypt/decrypt/sign/verify/doctor), and backend readiness.
+- **QShield Phase A tests:** 28 passing tests covering ciphertext/header/final-frame tampering, truncation, frame reordering, missing/invalid signature, trailing bytes, wrong recipient, no-output-on-failure, zero/one/multi/large files, full CLI, fuzz parsing (200/100/50/50/50 random inputs) and hypothesis property round-trips, plus benchmarks and a cross-platform CI workflow.
 - **QShield Phase B hardening:** tightened Argon2id limits (128 MiB / 6 iterations), Windows ACL attempt on identity dir/private key, atomic identity/public/signature writes, `--strict-sender` pinning mode.
 - **Gates at final HEAD:** pytest 294 passed, quality_gate all PASS, verify_pre_master BASELINE PASSED, check_text_encoding clean, readiness_audit PASS=34 FAIL=0 GAP=0 SKIP=1.
 - All work merged and pushed to origin/main.
