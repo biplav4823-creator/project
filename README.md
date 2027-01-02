@@ -115,6 +115,25 @@ answer to the provider that actually produced it (`llm.last_provider()`).
 
 ---
 
+## Running JARVIS
+
+Two entry points are available:
+
+```powershell
+# Agentic REPL (planner, orchestrator, tools). Interactive; stdin is also read.
+python -m core.main
+
+# Non-interactive example: pipe one task line and exit.
+"calculate 2+3" | python -m core.main
+
+# Legacy voice assistant (Windows; needs a microphone + the voice deps
+# pyttsx3 and SpeechRecognition, which are declared in requirements/base.txt).
+# It is voice-driven (speech recognition), not stdin-driven.
+python jarvis.py
+```
+
+---
+
 ## Verification
 
 JARVIS is self-verifying. Three layers, all runnable locally:

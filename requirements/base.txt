@@ -4,3 +4,5 @@ rich
 psutil
 requests
 cryptography
+pyttsx3
+SpeechRecognition
