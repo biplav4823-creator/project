@@ -165,10 +165,12 @@ def test_tracked_text_files_hygiene():
     assert not violations, "text hygiene violations: " + "; ".join(violations)
     # documented binary/other-extension tracked files (untouched category)
     assert binary == [
+        "LICENSE",
         "backups/cp20_20260926/data.json",
         "backups/cp20_20260926/mathematics.json",
         "backups/cp20_20260926/ml.json",
         "backups/cp20_20260926/scientific.json",
+        "qshield_pqc/LICENSE",
         "quality-baseline.json",
     ]
 
